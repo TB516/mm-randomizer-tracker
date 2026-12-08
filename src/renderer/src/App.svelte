@@ -18,7 +18,7 @@
   /** The zone whose checks show beside the map. With none, the route shows instead. */
   let selected = $state<ZoneId | null>(null);
   /** A check lit up in the selected zone, after clicking an inventory tile found there. */
-  let lit = $state<number | null>(null);
+  let lit = $state<{ id: number } | null>(null);
   /** Whether the landing screen is open over a running session, to switch to another. */
   let switching = $state(false);
   const openSwitcher = () => {
@@ -38,14 +38,14 @@
       () => tracker?.checks ?? [],
       (check) => {
         selected = check.zone;
-        lit = check.id;
+        lit = { id: check.id };
       }
     )
   );
 
   // Lighting up a check lasts until another zone is picked.
   $effect(() => {
-    if (selected !== tracker?.checks[lit ?? -1]?.zone) lit = null;
+    if (selected !== tracker?.checks[lit?.id ?? -1]?.zone) lit = null;
   });
   // Routes are per seed, not per session, since a new seed can replace the old one at its path.
   // MM3D's path is where v1.0.0 saved its route.
@@ -163,6 +163,5 @@
     display: grid;
     min-height: 0;
     padding: 0;
-    container: checks / inline-size;
   }
 </style>

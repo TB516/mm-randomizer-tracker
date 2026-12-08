@@ -22,7 +22,7 @@
     /** For a temple's keys, fairies, and dungeon items. Null until tracking. */
     inventory: Inventory | null;
     /** A check to light up, after clicking an inventory tile found there. */
-    lit: number | null;
+    lit: { id: number } | null;
     onselect: (zone: ZoneGroup['zone']['id']) => void;
     /** Goes back to the route. */
     onclose: () => void;
@@ -113,26 +113,28 @@
     </div>
   </header>
 
-  <div class="checks" class:long={group.checks.length > 16}>
+  <div class="checks">
     <CheckList checks={group.checks} {lit} />
   </div>
 
   {#if neighbors.length > 0}
     <nav aria-label="Also in {group.zone.region}">
       <h3>Also in {group.zone.region}</h3>
-      {#each neighbors as neighbor (neighbor.zone.id)}
-        {@const neighborSummary = summarize(neighbor.checks)}
-        <button onclick={() => onselect(neighbor.zone.id)}>
-          <ProgressRing
-            left={neighborSummary.left}
-            total={neighborSummary.total}
-            status={neighborSummary.status}
-          />
-          {neighbor.zone.name}
-          <span>{neighborSummary.left || ''}</span>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg>
-        </button>
-      {/each}
+      <div class="pills">
+        {#each neighbors as neighbor (neighbor.zone.id)}
+          {@const neighborSummary = summarize(neighbor.checks)}
+          <button onclick={() => onselect(neighbor.zone.id)}>
+            <ProgressRing
+              left={neighborSummary.left}
+              total={neighborSummary.total}
+              status={neighborSummary.status}
+              size={12}
+            />
+            {neighbor.zone.name}
+            {#if neighborSummary.left}<span>{neighborSummary.left}</span>{/if}
+          </button>
+        {/each}
+      </div>
     </nav>
   {/if}
 </section>
@@ -289,89 +291,80 @@
     background: var(--moon);
   }
 
-  /* The temple's items in slots like the inventory's, with the fairies set apart. */
+  /* The temple's items in slots like the inventory's, in a sunken tray with the fairies set
+     apart. */
   .dungeon {
-    display: grid;
-    grid-template-columns: repeat(4, 40px) auto 40px;
-    justify-content: start;
-    gap: 6px;
+    display: inline-grid;
+    grid-template-columns: repeat(4, 36px) auto 36px;
+    align-items: center;
+    gap: 5px;
     margin-top: 12px;
+    padding: 5px 7px;
+    border: 1px solid rgba(94, 88, 158, 0.34);
+    border-radius: 10px;
+    background: var(--well);
+  }
+
+  /* Missing slots would vanish into the tray, so they sink a little less. */
+  .dungeon :global(.tile.missing) {
+    background: rgba(32, 30, 64, 0.65);
   }
 
   .divider {
     width: 1px;
-    margin: 4px 4px;
+    height: 20px;
+    margin: 0 3px;
     background: var(--line);
   }
 
   .checks {
-    padding: 12px 20px 22px;
+    padding: 14px 20px 18px;
   }
 
+  /* The other zones as pills in a card like the checks', at the bottom of the panel. */
   nav {
     margin: auto 20px 18px;
-    padding-top: 14px;
-    border-top: 1px solid var(--line);
+    padding: 9px 10px 10px;
+    border: 1px solid rgba(94, 88, 158, 0.34);
+    border-radius: 10px;
+    background: var(--well);
   }
 
   h3 {
-    margin-bottom: 8px;
-    font-size: 12px;
+    margin-bottom: 7px;
+    font-size: 11px;
     font-weight: 600;
     color: var(--dim);
   }
 
-  /* Each row is a button to that zone, so it looks like one even without hovering. */
-  nav button {
-    --ring-hole: var(--well);
+  .pills {
     display: flex;
-    width: 100%;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  nav button {
+    --ring-hole: var(--surface);
+    display: inline-flex;
     align-items: center;
-    gap: 10px;
-    padding: 7px 8px 7px 10px;
-    margin-bottom: 4px;
-    border: 0;
-    border-radius: 8px;
-    background: var(--well);
+    gap: 6px;
+    padding: 5px 8px;
+    border: 1px solid rgba(52, 49, 95, 0.55);
+    border-radius: 7px;
+    background: var(--surface);
+    font: 500 12px/1.2 var(--font-body);
     text-align: left;
   }
 
   nav button:hover {
     --ring-hole: var(--surface-raised);
+    border-color: var(--line);
     background: var(--surface-raised);
   }
 
   nav span {
-    margin-left: auto;
     color: var(--dim);
+    font-size: 11px;
     font-variant-numeric: tabular-nums;
-  }
-
-  nav svg {
-    flex: none;
-    width: 14px;
-    height: 14px;
-    fill: none;
-    stroke: var(--dim);
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-
-  nav button:hover svg {
-    stroke: var(--moon);
-  }
-
-  .zone :global(li) {
-    padding-block: 1px;
-  }
-
-  /* The Spider Houses split into two columns once the panel is wide enough that their names don't
-     wrap. */
-  @container checks (min-width: 480px) {
-    .long {
-      columns: 2;
-      column-gap: 20px;
-    }
   }
 </style>
