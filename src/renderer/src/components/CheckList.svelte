@@ -43,13 +43,14 @@
 
   const needs = watchNeeds(() => (byStatus.get('blocked') ?? []).map((check) => check.id));
 
-  let open = $state(true);
+  let open = $state(false);
+  const zone = $derived(checks[0]?.zone);
 
-  // Opens the done checks when an inventory tile points at one, so it can scroll into view.
+  // Starts collapsed in each zone, unless an inventory tile points at a done check here.
   $effect(() => {
+    void zone;
     const id = lit?.id;
-    if (id === undefined) return;
-    if (untrack(() => done.some((check) => check.id === id))) open = true;
+    open = id !== undefined && untrack(() => done.some((check) => check.id === id));
   });
 </script>
 
