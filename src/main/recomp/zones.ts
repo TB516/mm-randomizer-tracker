@@ -165,7 +165,9 @@ const displayNames: ReadonlyMap<string, string> = new Map<LocationName, string>(
   ['Road to Ikana Invisible Soldier', 'Invisible Soldier (Shiro)'],
   ['East Clock Town Mayors Wife', "Mayor's Office Madame Aroma"],
   ["Bomber's Hideout Astral Observatory", "Astral Observatory (Moon's Tear)"],
-  ['Deku Palace HP', 'Garden HP']
+  ['Deku Palace HP', 'Garden HP'],
+  // The apworld misspells this one.
+  ['Ocean Spider House Libary Painting #1 Token', 'Library Painting #1 Token']
 ]);
 
 /**
