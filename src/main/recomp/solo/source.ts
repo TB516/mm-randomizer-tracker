@@ -72,6 +72,16 @@ export class RecompSoloSource extends Context.Service<RecompSoloSource, Source<S
           // before the first read, and null while the session hasn't started.
           let published: string | null | undefined;
 
+          const showSeed = Effect.suspend(() =>
+            published === undefined
+              ? SubscriptionRef.set(state, {
+                  status: { status: 'waitingForSession' },
+                  seed,
+                  progress: null
+                })
+              : Effect.void
+          );
+
           // A save that's missing or still `null` waits for the session to start.
           const poll = Effect.gen(function* () {
             const checked = yield* readCheckedLocations(savePath).pipe(
@@ -94,9 +104,10 @@ export class RecompSoloSource extends Context.Service<RecompSoloSource, Source<S
           }).pipe(
             // APCpp rewrites the save in place, so a read can catch it half written or briefly
             // locked. The next read gets the whole file, and the page keeps the last one meanwhile.
+            // A save that can't be read from the start still shows the seed meanwhile.
             Effect.catchTags({
-              InvalidSoloSave: () => Effect.void,
-              PlatformError: () => Effect.void
+              InvalidSoloSave: () => showSeed,
+              PlatformError: () => showSeed
             })
           );
 
