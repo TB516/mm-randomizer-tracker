@@ -44,8 +44,6 @@ const SettingsData = Schema.Struct({
   session: Schema.optional(RememberedSession),
   /** Recent sessions of every kind, newest first, up to `recentPerKind` of each. */
   recent: Schema.optional(Schema.Array(RememberedSession)),
-  /** v1.0.0's last MM3D seed, read once to carry it over as `session`. */
-  seedPath: Schema.optional(Schema.String),
   /** The folder each kind's file picker last chose from. */
   folders: Schema.optional(
     Schema.Struct({
@@ -75,19 +73,6 @@ const addRecent = (recent: ReadonlyArray<SessionChoice>, session: SessionChoice)
     counts.set(each.kind, count);
     return count <= recentPerKind;
   });
-};
-
-/**
- * Carries v1.0.0's settings over, where the only setting was the last MM3D seed's path.
- *
- * @param settings - The settings as read.
- * @returns The settings in the current format.
- */
-const migrate = ({ seedPath, ...settings }: SettingsData): SettingsData => {
-  if (seedPath === undefined || settings.session) return settings;
-
-  const session: SessionChoice = { kind: 'mm3d', path: seedPath };
-  return { ...settings, session, recent: addRecent(settings.recent ?? [], session) };
 };
 
 /**
@@ -143,7 +128,7 @@ export class Settings extends Context.Service<
      */
     readonly rememberFolder: (kind: SeedSessionKind, folder: string) => Effect.Effect<void>;
   }
->()('mm3d-randomizer-tracker/main/Settings') {
+>()('mm-randomizer-tracker/main/Settings') {
   /**
    * Settings stored in a folder.
    *
@@ -159,7 +144,6 @@ export class Settings extends Context.Service<
 
         const initial = yield* fs.readFileString(file).pipe(
           Effect.flatMap(Schema.decodeEffect(SettingsFile)),
-          Effect.map(migrate),
           // No file yet is the normal first launch, and an unreadable one counts as no settings.
           Effect.orElseSucceed((): SettingsData => ({}))
         );
@@ -218,6 +202,6 @@ export class Settings extends Context.Service<
     ).pipe(Layer.provide(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)));
 
   /** Settings live layer, stored in Electron's per-user app folder. */
-  // `~/.config/mm3d-randomizer-tracker` on Linux, or under `$XDG_CONFIG_HOME` when that's set.
+  // `~/.config/mm-randomizer-tracker` on Linux, or under `$XDG_CONFIG_HOME` when that's set.
   static readonly layer = Layer.suspend(() => Settings.layerAt(app.getPath('userData')));
 }

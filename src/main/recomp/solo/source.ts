@@ -43,7 +43,7 @@ const messageFor = (
  * isn't reliable.
  */
 export class RecompSoloSource extends Context.Service<RecompSoloSource, Source<SoloSeed>>()(
-  'mm3d-randomizer-tracker/main/recomp/solo/RecompSoloSource'
+  'mm-randomizer-tracker/main/recomp/solo/RecompSoloSource'
 ) {
   /**
    * Recomp solo source live layer. Loads the seed and starts reading its save in the background.

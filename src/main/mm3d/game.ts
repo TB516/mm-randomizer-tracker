@@ -37,7 +37,7 @@ const startingHeartItems = new Set<ItemName>(['ITEM_HEART_CONTAINER', 'ITEM_HEAR
 
 /** MM3D's game: the generator's logic, and its seed's checks sorted into zones. */
 export class Mm3dGame extends Context.Service<Mm3dGame, Game<Mm3dSeed>>()(
-  'mm3d-randomizer-tracker/main/mm3d/Mm3dGame'
+  'mm-randomizer-tracker/main/mm3d/Mm3dGame'
 ) {
   /** MM3D game live layer. */
   static readonly layer = Layer.succeed(

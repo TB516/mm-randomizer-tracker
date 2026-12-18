@@ -45,7 +45,7 @@ export class Tracker extends Context.Service<
     /** Starts the session's source again, after tracking stopped on an unexpected error. */
     readonly restart: Effect.Effect<void>;
   }
->()('mm3d-randomizer-tracker/main/Tracker') {}
+>()('mm-randomizer-tracker/main/Tracker') {}
 
 /**
  * Builds a session's tracker from its source and game. A plain function rather than `Effect.fn`,

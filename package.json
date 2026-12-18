@@ -1,6 +1,6 @@
 {
-  "name": "mm3d-randomizer-tracker",
-  "version": "1.0.0",
+  "name": "mm-randomizer-tracker",
+  "version": "2.0.0",
   "private": true,
   "description": "Live item tracker for the Majora's Mask 3D Randomizer, read from Azahar.",
   "author": "TB516",
@@ -18,7 +18,7 @@
     "build": "pnpm typecheck && electron-vite build",
     "build:win": "pnpm build && electron-builder --win",
     "build:mac": "pnpm build && electron-builder --mac",
-    "build:linux": "pnpm build && gzip -nkf build/flatpak/io.github.tb516.mm3d_randomizer_tracker.xml && electron-builder --linux"
+    "build:linux": "pnpm build && gzip -nkf build/flatpak/io.github.tb516.mm_randomizer_tracker.xml && electron-builder --linux"
   },
   "dependencies": {
     "@effect/platform-node": "4.1.4",

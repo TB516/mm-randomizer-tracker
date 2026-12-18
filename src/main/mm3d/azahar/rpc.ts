@@ -83,7 +83,7 @@ export class AzaharRpc extends Context.Service<
       size: number
     ) => Effect.Effect<Uint8Array, AzaharNotResponding | AzaharSocketClosed | MemoryReadFailed>;
   }
->()('mm3d-randomizer-tracker/main/mm3d/azahar/AzaharRpc') {
+>()('mm-randomizer-tracker/main/mm3d/azahar/AzaharRpc') {
   /** Azahar RPC live layer. */
   static readonly layer = Layer.effect(
     AzaharRpc,

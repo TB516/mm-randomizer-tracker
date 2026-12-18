@@ -1,8 +1,9 @@
-# MM3D Randomizer Tracker
+# MM Randomizer Tracker
 
-A live tracker for the Majora's Mask 3D Randomizer. It reads your game straight from the Azahar emulator while you play, so checks are marked the moment you get them, with no manual clicking and no need to save first.
+A live tracker for Majora's Mask randomizers. Checks are marked the moment you get them, with no manual clicking and no need to save first.
 
-It also tracks MMRecompRando, the randomizer for Majora's Mask: Recompiled on PC: solo seeds from the seed and save files the game writes, and Archipelago multiworld games by joining the room as a tracker.
+- **Majora's Mask 3D Randomizer:** reads your game straight from the Azahar emulator while you play.
+- **MMRecompRando**, the randomizer for Majora's Mask: Recompiled on PC: solo seeds from the seed and save files the game writes, and Archipelago multiworld games by joining the room as a tracker.
 
 Work in progress.
 

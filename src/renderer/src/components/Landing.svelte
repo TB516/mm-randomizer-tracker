@@ -217,7 +217,7 @@
 
 <div class="landing" style:--termina="url({termina})">
   <header>
-    <h1>MM3D Randomizer Tracker</h1>
+    <h1>MM Randomizer Tracker</h1>
     {#if onback}
       <button class="back" onclick={onback} title="Esc">Back to tracker</button>
     {/if}

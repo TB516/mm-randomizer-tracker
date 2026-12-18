@@ -48,7 +48,6 @@
     if (selected !== tracker?.checks[lit?.id ?? -1]?.zone) lit = null;
   });
   // Routes are per seed, not per session, since a new seed can replace the old one at its path.
-  // MM3D's path is where v1.0.0 saved its route.
   const seedId = $derived(tracker?.seedId ?? null);
   // Another session or seed starts with no zone picked.
   const activeSessionKey = $derived(tracker ? sessionKey(tracker.session) : null);
@@ -58,8 +57,7 @@
     selected = null;
     lit = null;
   });
-  const mm3dPath = $derived(tracker?.session.kind === 'mm3d' ? tracker.session.path : undefined);
-  $effect(() => route.open(seedId, mm3dPath));
+  $effect(() => route.open(seedId));
 
   const groups = $derived(groupByZone(tracker?.checks ?? []));
   const selectedGroup = $derived(groups.find((group) => group.zone.id === selected));

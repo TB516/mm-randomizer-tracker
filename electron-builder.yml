@@ -1,12 +1,12 @@
-appId: io.github.tb516.mm3d_randomizer_tracker
-productName: MM3D Randomizer Tracker
+appId: io.github.tb516.mm_randomizer_tracker
+productName: MM Randomizer Tracker
 directories:
   buildResources: build
 files:
   - 'out/**'
   - 'resources/**'
 win:
-  executableName: mm3d-randomizer-tracker
+  executableName: mm-randomizer-tracker
   target:
     - portable
 portable:
@@ -40,6 +40,6 @@ flatpak:
     - --talk-name=org.kde.kwalletd5
   # The name and summary app managers show. `pnpm build:linux` makes the .gz from the .xml.
   files:
-    - - build/flatpak/io.github.tb516.mm3d_randomizer_tracker.xml.gz
-      - /share/app-info/xmls/io.github.tb516.mm3d_randomizer_tracker.xml.gz
+    - - build/flatpak/io.github.tb516.mm_randomizer_tracker.xml.gz
+      - /share/app-info/xmls/io.github.tb516.mm_randomizer_tracker.xml.gz
 npmRebuild: false
