@@ -300,7 +300,7 @@
     padding-top: 2px;
   }
 
-  /* After the name on the same line, as in the zone list. */
+  /* After the name on the same line, inline in the route trail. */
   .body > :global(.needs) {
     margin-left: 6px;
   }
