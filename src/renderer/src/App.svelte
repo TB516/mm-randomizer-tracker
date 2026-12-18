@@ -39,8 +39,11 @@
   $effect(() => {
     if (selected !== tracker?.checks[lit ?? -1]?.zone) lit = null;
   });
-  const seedId = $derived(tracker?.seed.status === 'loaded' ? tracker.seed.id : null);
-  $effect(() => route.open(seedId));
+  const loaded = $derived(tracker?.seed.status === 'loaded' ? tracker.seed : null);
+  // Strings, so the route only reopens when the seed changes, not on every update.
+  const seedId = $derived(loaded?.id ?? null);
+  const seedPath = $derived(loaded?.path);
+  $effect(() => route.open(seedId, seedPath));
 
   const groups = $derived(groupByZone(tracker?.checks ?? []));
   const selectedGroup = $derived(groups.find((group) => group.zone.id === selected));
