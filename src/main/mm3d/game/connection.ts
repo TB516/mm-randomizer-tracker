@@ -71,7 +71,7 @@ export class GameConnection extends Context.Service<
     /** Drops the connection to the game and starts reaching it again from scratch. */
     readonly restart: Effect.Effect<void>;
   }
->()('mm3d-randomizer-tracker/main/mm3d/game/GameConnection') {
+>()('mm-randomizer-tracker/main/mm3d/game/GameConnection') {
   /** Game connection live layer. Reaches the game in the background until its scope closes. */
   static readonly layer = Layer.effect(
     GameConnection,

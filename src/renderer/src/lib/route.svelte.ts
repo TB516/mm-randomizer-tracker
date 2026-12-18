@@ -19,24 +19,6 @@ const readSaved = (key: string) => {
 };
 
 /**
- * Moves a route v1.0.0 saved under the seed's path to its new key, the first time that seed opens.
- *
- * @param key - The route's key now.
- * @param oldKey - Where v1.0.0 saved it.
- */
-const moveSaved = (key: string, oldKey: string) => {
-  try {
-    const saved = localStorage.getItem(oldKey);
-    if (saved === null || localStorage.getItem(key) !== null) return;
-
-    localStorage.setItem(key, saved);
-    localStorage.removeItem(oldKey);
-  } catch {
-    // Without storage there's nothing to move.
-  }
-};
-
-/**
  * The checks the player plans to do, in order. Each seed keeps its own route, saved in the page's
  * storage under the seed's `id`, since check IDs only mean something within one seed.
  */
@@ -69,11 +51,9 @@ export class Route {
    *
    * @param seedId - The loaded seed's `id`, or null for no seed. Not its path, since a new seed
    *   usually replaces the old one at the same path.
-   * @param oldPath - An MM3D seed's path, where v1.0.0 saved its route, to move that route over.
    */
-  open(seedId: string | null, oldPath?: string) {
+  open(seedId: string | null) {
     this.#key = seedId && `route:${seedId}`;
-    if (this.#key && oldPath) moveSaved(this.#key, `route:${oldPath}`);
     this.#ids = this.#key ? readSaved(this.#key) : [];
   }
 

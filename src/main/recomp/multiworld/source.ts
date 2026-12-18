@@ -208,7 +208,7 @@ const buildSeed = (client: ArchipelagoClient, settings: LogicSettings): RecompSe
 export class RecompMultiworldSource extends Context.Service<
   RecompMultiworldSource,
   Source<RecompSeed>
->()('mm3d-randomizer-tracker/main/recomp/multiworld/RecompMultiworldSource') {
+>()('mm-randomizer-tracker/main/recomp/multiworld/RecompMultiworldSource') {
   /**
    * Recomp multiworld source live layer. Connects immediately and reconnects on `restart`.
    *

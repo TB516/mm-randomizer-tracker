@@ -13,7 +13,7 @@ const runtime = ManagedRuntime.make(
 );
 
 app.whenReady().then(() => {
-  electronApp.setAppUserModelId('io.github.tb516.mm3d_randomizer_tracker');
+  electronApp.setAppUserModelId('io.github.tb516.mm_randomizer_tracker');
 
   // Drop the default File/Edit/View bar on Linux and Windows so Alt or WM shortcuts never reveal
   // it. macOS keeps its menu for standard system shortcuts like Copy and Quit.

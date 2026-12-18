@@ -6,13 +6,13 @@
 -->
 <components version="0.16" origin="flatpak">
   <component type="desktop-application">
-    <id>io.github.tb516.mm3d_randomizer_tracker</id>
-    <name>MM3D Randomizer Tracker</name>
-    <summary>Live tracker for the Majora's Mask 3D Randomizer, read from Azahar</summary>
+    <id>io.github.tb516.mm_randomizer_tracker</id>
+    <name>MM Randomizer Tracker</name>
+    <summary>Live tracker for Majora's Mask randomizers</summary>
     <description>
-      <p>Reads your game straight from the Azahar emulator while you play, so checks are marked the moment you get them.</p>
+      <p>Tracks the Majora's Mask 3D Randomizer straight from the Azahar emulator, and MMRecompRando solo seeds and Archipelago multiworld rooms, so checks are marked the moment you get them.</p>
     </description>
-    <launchable type="desktop-id">io.github.tb516.mm3d_randomizer_tracker.desktop</launchable>
+    <launchable type="desktop-id">io.github.tb516.mm_randomizer_tracker.desktop</launchable>
     <url type="homepage">https://github.com/TB516/mm3d-randomizer-tracker</url>
     <metadata_license>CC0-1.0</metadata_license>
   </component>

@@ -63,7 +63,7 @@ export class MultiworldPasswords extends Context.Service<
      */
     readonly set: (address: string, slot: string, password: string) => Effect.Effect<void>;
   }
->()('mm3d-randomizer-tracker/main/recomp/multiworld/MultiworldPasswords') {
+>()('mm-randomizer-tracker/main/recomp/multiworld/MultiworldPasswords') {
   /**
    * Password store backed by a folder and encryption implementation.
    *

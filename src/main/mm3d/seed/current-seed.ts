@@ -37,7 +37,7 @@ export class CurrentSeed extends Context.Service<
     /** The current seed status, then each change to it. */
     readonly changes: Stream.Stream<SeedStatus>;
   }
->()('mm3d-randomizer-tracker/main/mm3d/seed/CurrentSeed') {
+>()('mm-randomizer-tracker/main/mm3d/seed/CurrentSeed') {
   /**
    * Current seed live layer. Starts loading the seed in the background.
    *

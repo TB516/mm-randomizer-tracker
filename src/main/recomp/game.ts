@@ -172,7 +172,7 @@ const findMissing = (seed: RecompSeed, progress: Progress) => {
 
 /** Recomp's game: the converted apworld logic, and its seeds' locations sorted into zones. */
 export class RecompGame extends Context.Service<RecompGame, Game<RecompSeed>>()(
-  'mm3d-randomizer-tracker/main/recomp/RecompGame'
+  'mm-randomizer-tracker/main/recomp/RecompGame'
 ) {
   /** Recomp game live layer. */
   static readonly layer = Layer.succeed(

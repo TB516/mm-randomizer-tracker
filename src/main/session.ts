@@ -81,7 +81,7 @@ export class Session extends Context.Service<
      */
     readonly findNeeds: (ids: ReadonlyArray<number>) => Effect.Effect<ChecksNeeds>;
   }
->()('mm3d-randomizer-tracker/main/Session') {
+>()('mm-randomizer-tracker/main/Session') {
   /**
    * Session live layer. Opens the last session from an earlier launch, if there is one. Takes the
    * settings from the app's layer, which the page's commands share.

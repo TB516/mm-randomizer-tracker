@@ -37,7 +37,7 @@ const toSourceState = (seed: SeedStatus, game: GameStatus): SourceState<Mm3dSeed
 
 /** MM3D's source: the seed's `code.ips`, and the game read through Azahar. */
 export class Mm3dSource extends Context.Service<Mm3dSource, Source<Mm3dSeed>>()(
-  'mm3d-randomizer-tracker/main/mm3d/Mm3dSource'
+  'mm-randomizer-tracker/main/mm3d/Mm3dSource'
 ) {
   /**
    * MM3D source live layer. Loads the seed and starts reaching the game in the background.
