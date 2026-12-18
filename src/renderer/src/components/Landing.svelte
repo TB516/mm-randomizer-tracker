@@ -146,6 +146,12 @@
   };
 
   const closeConnectForm = () => {
+    // A room being edited isn't what the form should offer next time.
+    if (editing) {
+      address = '';
+      slot = '';
+    }
+    password = '';
     connecting = false;
     editing = null;
     formError = null;
