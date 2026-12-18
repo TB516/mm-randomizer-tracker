@@ -72,15 +72,17 @@ export class RecompSoloSource extends Context.Service<RecompSoloSource, Source<S
           // before the first read, and null while the session hasn't started.
           let published: string | null | undefined;
 
-          const showSeed = Effect.suspend(() =>
-            published === undefined
-              ? SubscriptionRef.set(state, {
-                  status: { status: 'waitingForSession' },
-                  seed,
-                  progress: null
-                })
-              : Effect.void
-          );
+          // Shown once, as if the save were empty, which it publishes the same way.
+          const showSeed = Effect.suspend(() => {
+            if (published !== undefined) return Effect.void;
+
+            published = null;
+            return SubscriptionRef.set(state, {
+              status: { status: 'waitingForSession' },
+              seed,
+              progress: null
+            });
+          });
 
           // A save that's missing or still `null` waits for the session to start.
           const poll = Effect.gen(function* () {
