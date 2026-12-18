@@ -105,8 +105,8 @@ and reading Azahar's process memory directly from Linux.
 ## Seed data in `code.ips`
 
 - Apply IPS records in file order (records overlap; sorting them corrupts strings).
-- `SpoilerData`: at the fixed address `0x7bd904` in the patched image (`GSPOILERDATA_ADDR` in the
-  generator's `patch.cpp`), 23914 bytes ending in the version string `v1.5.1\0` at +23900. Don't
+- `SpoilerData`: at the fixed address `0x7bd904` in the patched image (`GSPOILERDATA_ADDR - 0x100000`, from
+  the generator's `patch_symbols.hpp`), 23914 bytes ending in the version string `v1.5.1\0` at +23900. Don't
   search for its first names: they change with the seed's settings, since the generator leaves out
   locations that aren't shuffled or are excluded. Header: u8 sphere count, u16 location count at +2 (301 for this seed),
   50 sphere entries of 4 bytes, then `SpoilerItemLocation[512]` at base+204.
