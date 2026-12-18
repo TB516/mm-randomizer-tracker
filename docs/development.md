@@ -12,7 +12,7 @@ Tools are managed with [mise](https://mise.jdx.dev). Run `mise install`, then `p
 
 ## Releases
 
-`main` only changes through pull requests, which must pass `pnpm check`, `pnpm test`, and both builds in CI (`.github/workflows/ci.yml`): a Flatpak bundle and a portable Windows `.exe`. Each push to `main` attaches the builds to a draft release for `package.json`'s version. A draft takes newer builds until it's published by hand on GitHub. To release again after that, raise the version.
+`main` only changes through pull requests, which must pass `pnpm check`, `pnpm test`, and both builds in CI (`.github/workflows/ci.yml`): a Flatpak bundle and a portable Windows `.exe`. Pushes to `main` are only checked. To release, raise `package.json`'s version, merge it, then tag that commit with the version and push the tag (`git tag v2.1.0 && git push origin v2.1.0`). CI checks the tag matches the version, builds both, and puts them on a draft release with generated notes, to edit and publish by hand on GitHub.
 
 `pnpm build:linux` builds the Flatpak locally. It needs `flatpak-builder` and Flathub added as a user remote, and installs the 26.08 runtime and Electron base into the user installation the first time. The Flatpak can read every file but write none outside its own data, since the seed can be anywhere. The name and summary app managers show come from `build/flatpak/`'s AppStream entry, which the build gzips into the bundle, since electron-builder skips the step that would make it from a metainfo file.
 
