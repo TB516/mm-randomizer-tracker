@@ -46,7 +46,8 @@
   let password = $state('');
   let formError = $state<string | null>(null);
   /** The saved room being edited, which the new one replaces once it connects. */
-  let editing = $state<MultiworldRoom | null>(null);
+  // Raw, since it goes over IPC, which can't clone a state proxy.
+  let editing = $state.raw<MultiworldRoom | null>(null);
 
   /** One banner per way to track a game. */
   type Banner = {
@@ -130,6 +131,18 @@
     editing = { address: room.address, slot: room.slot };
     formError = null;
     connecting = true;
+  };
+
+  /**
+   * Removes a recent session, and stops editing it if it's the room being edited.
+   *
+   * @param session - The session.
+   */
+  const forget = (session: SessionChoice) => {
+    if (editing && sameSession(session, { kind: 'recomp-multiworld', ...editing })) {
+      closeConnectForm();
+    }
+    void window.api.forgetSession(session);
   };
 
   const closeConnectForm = () => {
@@ -335,7 +348,7 @@
                     class="recent-action"
                     title="Remove from recent"
                     aria-label="Remove {full} from recent"
-                    onclick={() => window.api.forgetSession(session)}
+                    onclick={() => forget(session)}
                   >
                     <svg viewBox="0 0 16 16" aria-hidden="true"
                       ><path d="M4.5 4.5 11.5 11.5M11.5 4.5 4.5 11.5" /></svg
