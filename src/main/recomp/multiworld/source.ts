@@ -305,8 +305,11 @@ export class RecompMultiworldSource extends Context.Service<
             const checked = new Set(client.room.checkedLocations.filter((id) => knownIds.has(id)));
             let received = readReceived(client);
 
-            // Retain scouted items for locations that are still checked on reconnect, avoiding flicker.
-            const previousScouted = (yield* SubscriptionRef.get(state)).progress?.scouted;
+            // Retain scouted items for locations that are still checked on reconnect, avoiding
+            // flicker. Only from the same seed, since a room can restart with a new one.
+            const previous = yield* SubscriptionRef.get(state);
+            const previousScouted =
+              previous.seed?.id === seed.id ? previous.progress?.scouted : undefined;
             const scouted = new Map<number, ItemInfo>(
               previousScouted ? [...previousScouted].filter(([id]) => checked.has(id)) : []
             );
