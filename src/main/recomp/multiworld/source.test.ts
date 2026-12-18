@@ -240,7 +240,7 @@ describe('recomp multiworld source', () => {
         game: '',
         options: {
           password: 'pw',
-          tags: ['Tracker'],
+          tags: ['Tracker', 'NoText'],
           items: itemsHandlingFlags.all,
           slotData: true
         }

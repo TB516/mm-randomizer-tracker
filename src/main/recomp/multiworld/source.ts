@@ -256,7 +256,8 @@ export class RecompMultiworldSource extends Context.Service<
               try: () => {
                 const promise = client.login(address, slot, '', {
                   password,
-                  tags: ['Tracker'],
+                  // NoText skips the server's chat and item messages, which the tracker never shows.
+                  tags: ['Tracker', 'NoText'],
                   items: itemsHandlingFlags.all,
                   slotData: true
                 });
