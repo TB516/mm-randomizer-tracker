@@ -1,15 +1,19 @@
 import type { DungeonPart, Inventory, Upgrade } from './inventory';
-import type { BossRemains, InventoryItem, Song, Temple } from './items';
+import type { BossRemains, InventoryItem, ItemName, Song, Temple } from './items';
 import type { ZoneId } from './zones';
 
 /** An item, as the page shows it. */
 export type ItemInfo = {
   /**
-   * The generator's name for the item, such as `HOOKSHOT`, which picks its icon. Null for an item
-   * the generator's item list doesn't have, which shows by name.
+   * The game's name for the item, such as `ITEM_HOOKSHOT`, which picks its icon. Null for an item
+   * the game has no name for (such as an item for another game in a multiworld), which shows by
+   * name.
    */
-  readonly key: string | null;
+  readonly key: ItemName | null;
+  /** The randomizer's own name for the item. */
   readonly name: string;
+  /** In a multiworld, the player this item belongs to when it isn't the local player. */
+  readonly forPlayer?: string;
 };
 
 /** One of the seed's checks. A shared item has one check per zone that gives it. */
@@ -31,8 +35,11 @@ export type CheckState = {
   readonly item: ItemInfo | null;
 };
 
-/** Where an item was found: a check's `id`, or `starting` for a starting item. */
-export type ItemSource = number | 'starting';
+/**
+ * Where an item was found: a check's `id`, `'starting'` for a starting item, or another player's
+ * name when they sent it in a multiworld.
+ */
+export type ItemSource = number | 'starting' | { readonly player: string };
 
 /**
  * Something the inventory shows, which can be found: an item, song, or boss remains by name, the
@@ -51,8 +58,9 @@ export type ItemSources = Readonly<Partial<Record<SourceId, ReadonlyArray<ItemSo
 
 /** An item that would help bring a check into logic. */
 export type NeededItem = {
-  /** The generator's name for the item, such as `HOOKSHOT`, which picks its icon. */
-  readonly key: string;
+  /** The game's name for the item, such as `ITEM_HOOKSHOT`, which picks its icon, or null if none. */
+  readonly key: ItemName | null;
+  /** The randomizer's own name for the item. */
   readonly name: string;
   /** How many are needed, such as Skulltula tokens. Always 1 for an item that works alone. */
   readonly count: number;
@@ -70,28 +78,99 @@ export type CheckNeeds =
 /** The needs of checks out of logic, by their `id`. */
 export type ChecksNeeds = Readonly<Record<number, CheckNeeds>>;
 
-/** The seed the tracker follows. */
-export type SeedState =
-  | { readonly status: 'none' }
-  | { readonly status: 'loading'; readonly path: string }
-  | { readonly status: 'error'; readonly path: string; readonly message: string }
-  /** `id` tells seeds apart even when a new one replaces the old at the same path. */
-  | { readonly status: 'loaded'; readonly path: string; readonly id: string };
+/** The kinds of session the tracker opens from a local seed file. */
+export const seedSessionKinds = ['mm3d', 'recomp-solo'] as const;
 
-/** How far the tracker got in reaching the game. */
-export type GameState =
+/** A kind of session opened from a local seed file. */
+export type SeedSessionKind = (typeof seedSessionKinds)[number];
+
+/** The kinds of session the tracker can open. */
+export const sessionKinds = ['mm3d', 'recomp-solo', 'recomp-multiworld'] as const;
+
+/**
+ * A kind of session: MM3D (a `code.ips` and Azahar), a Majora's Mask: Recompiled solo seed (its
+ * `AP_<seed>_solo.zip` and the save next to it), or a Majora's Mask: Recompiled multiworld room on
+ * an Archipelago server.
+ */
+export type SessionKind = (typeof sessionKinds)[number];
+
+/** A session the tracker can open: a seed file, or an Archipelago multiworld room. */
+export type SessionChoice =
+  | { readonly kind: 'mm3d'; readonly path: string }
+  | { readonly kind: 'recomp-solo'; readonly path: string }
+  | { readonly kind: 'recomp-multiworld'; readonly address: string; readonly slot: string };
+
+/** A saved Archipelago multiworld room: its server and the player's slot. */
+export type MultiworldRoom = { readonly address: string; readonly slot: string };
+
+/** Credentials for connecting to an Archipelago multiworld room. */
+export type MultiworldConnect = MultiworldRoom & {
+  readonly password: string;
+  /** The saved room this one replaces, after editing it. */
+  readonly replaces?: MultiworldRoom;
+};
+
+/** The sessions opened most recently of each kind, newest first. */
+export type RecentSessions = {
+  readonly [Kind in SessionKind]: ReadonlyArray<Extract<SessionChoice, { readonly kind: Kind }>>;
+};
+
+/**
+ * Whether two sessions identify the same seed file or multiworld room.
+ *
+ * @param a - One session.
+ * @param b - The other, or none.
+ * @returns Whether they match.
+ */
+export const sameSession = (a: SessionChoice, b: SessionChoice | null | undefined) => {
+  if (!b || a.kind !== b.kind) return false;
+  if (a.kind === 'recomp-multiworld' && b.kind === 'recomp-multiworld') {
+    return a.address === b.address && a.slot === b.slot;
+  }
+  if (a.kind !== 'recomp-multiworld' && b.kind !== 'recomp-multiworld') {
+    return a.path === b.path;
+  }
+
+  return false;
+};
+
+/**
+ * How far a session's source got in reading the seed and the player's progress. Every source uses
+ * these, each only the states that apply to it, and the page words each one.
+ */
+export type SourceStatus =
+  | { readonly status: 'loading' }
+  /** Multiworld: connecting to the Archipelago server. */
+  | { readonly status: 'connecting' }
+  /** The seed didn't load, or the initial multiworld connection failed. */
+  | { readonly status: 'error'; readonly message: string }
+  /** MM3D: Azahar isn't running, or its RPC server is off. */
   | { readonly status: 'waitingForAzahar' }
+  /** MM3D: Azahar is running, but not the game. */
   | { readonly status: 'waitingForGame' }
+  /** MM3D: the game is running, but no save file is loaded. */
   | { readonly status: 'waitingForFile' }
+  /** Recomp solo: the session hasn't been loaded in game yet, so its save is still empty. */
+  | { readonly status: 'waitingForSession' }
   | { readonly status: 'tracking' }
+  /** Multiworld: lost the server connection; the last tracker state stays visible. */
+  | { readonly status: 'disconnected'; readonly message: string }
   /** Tracking stopped on an unexpected error and stays stopped until it's restarted. */
   | { readonly status: 'failed'; readonly message: string };
 
-/** Everything the page shows. The main process sends a new one whenever something changes. */
+/**
+ * Everything the page shows about the open session. The main process sends a new one whenever
+ * something changes, and null while no session is open.
+ */
 export type TrackerState = {
-  readonly seed: SeedState;
-  readonly game: GameState;
-  /** The seed's checks. Empty without a loaded seed, and all uncollected until tracking. */
+  readonly session: SessionChoice;
+  /**
+   * Tells seeds apart even when a new one replaces the old at the same path or room address. Null
+   * until the seed loads.
+   */
+  readonly seedId: string | null;
+  readonly status: SourceStatus;
+  /** The seed's checks. Empty until the seed loads, and all uncollected until tracking. */
   readonly checks: ReadonlyArray<CheckState>;
   /**
    * Everything found at collected checks or as a starting item, plus everything held now, so found

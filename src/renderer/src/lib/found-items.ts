@@ -7,6 +7,8 @@ export type FoundAt = {
   /** The checks that gave it, in the seed's order. */
   readonly checks: ReadonlyArray<CheckState>;
   readonly starting: boolean;
+  /** Other players who sent it in a multiworld. */
+  readonly players: ReadonlyArray<string>;
 };
 
 /**
@@ -39,20 +41,28 @@ export class FoundItems {
    * Finds where something in the inventory was found.
    *
    * @param id - What the tile shows.
-   * @returns The checks that gave it and whether it's a starting item. Neither for something only
-   *   held, like a bomb bag bought in its usual shop.
+   * @returns The checks that gave it, whether it's a starting item, and any other players who sent
+   *   it. None of those for something only held, like a bomb bag bought in its usual shop.
    */
   where(id: SourceId): FoundAt {
     const sources = this.#sources()[id] ?? [];
     const checks = this.#checks();
+    const foundChecks: CheckState[] = [];
+    const players: string[] = [];
+    let starting = false;
 
-    return {
-      checks: sources.flatMap((source) => {
-        const check = source === 'starting' ? undefined : checks[source];
-        return check ? [check] : [];
-      }),
-      starting: sources.includes('starting')
-    };
+    for (const source of sources) {
+      if (source === 'starting') {
+        starting = true;
+      } else if (typeof source === 'number') {
+        const check = checks[source];
+        if (check) foundChecks.push(check);
+      } else {
+        players.push(source.player);
+      }
+    }
+
+    return { checks: foundChecks, starting, players };
   }
 }
 

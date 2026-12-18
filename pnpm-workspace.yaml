@@ -2,6 +2,7 @@ allowBuilds:
   electron: true
   # Only used for Squirrel.Windows installers.
   electron-winstaller: false
-  # The logic converter loads the C++ grammar's WebAssembly build, not the native one.
+  # The logic converters load the C++ and Python grammars' WebAssembly builds, not the native ones.
   tree-sitter-c: false
   tree-sitter-cpp: false
+  tree-sitter-python: false

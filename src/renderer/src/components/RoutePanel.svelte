@@ -128,9 +128,18 @@
         {#each route.completed as check (check.id)}
           <li>
             <svg viewBox="0 0 16 16" aria-label="Done"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" /></svg>
-            {check.name}
-            <span class="zone">{zoneById(check.zone).name}</span>
-            {#if check.item}<span class="got"><ItemIcon {...check.item} /></span>{/if}
+            <div class="done-row">
+              <span class="name">{check.name}</span>
+              <span class="zone">{zoneById(check.zone).name}</span>
+              {#if check.item}
+                <span class="got">
+                  <ItemIcon key={check.item.key} name={check.item.name} />
+                  {#if check.item.forPlayer}<span class="for-player"
+                      >for {check.item.forPlayer}</span
+                    >{/if}
+                </span>
+              {/if}
+            </div>
           </li>
         {/each}
       </ul>
@@ -416,14 +425,44 @@
     transform: translateY(1px);
   }
 
+  .completed .done-row {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 8px;
+    row-gap: 2px;
+  }
+
+  .completed .name {
+    flex: 1 1 110px;
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+
   .completed .zone {
-    margin-left: auto;
+    flex: 0 1 auto;
+    min-width: 0;
     font-size: 12px;
   }
 
   .completed .got {
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
     align-self: center;
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 5px;
+    row-gap: 1px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  .completed .for-player {
+    color: var(--dim);
+    font-size: 11.5px;
   }
 </style>

@@ -11,7 +11,7 @@
   {#if needs.kind === 'unreachable'}
     <span class="word">not in logic with any item</span>
   {:else}
-    {#each needs.items as item, at (item.key)}
+    {#each needs.items as item, at (item.name)}
       {#if at > 0}<span class="word">{needs.kind === 'anyOf' ? 'or' : 'and'}</span>{/if}
       <span class="item">
         <ItemIcon key={item.key} name={item.name} />

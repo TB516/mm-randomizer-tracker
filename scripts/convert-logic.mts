@@ -4,7 +4,7 @@
  * Usage: `node scripts/convert-logic.mts <path to an MM3D_Randomizer checkout>`. The checkout needs
  * its `Z3DR` submodule (`git submodule update --init`).
  *
- * Writes `src/main/logic/generated/`: every area with its events, locations, and exits, the item
+ * Writes `src/main/mm3d/logic/generated/`: every area with its events, locations, and exits, the item
  * and location tables, and the generator's license. Rerun it when the randomizer updates.
  */
 import { NodeRuntime, NodeServices } from '@effect/platform-node';
@@ -30,7 +30,7 @@ const unexpected = (what: string, node: Node | null | undefined) =>
     message: `Unexpected ${what}: ${node ? `${node.type} at line ${node.startPosition.row + 1}: ${node.text.slice(0, 120)}` : 'nothing'}`
   });
 
-const outputDirectory = '../src/main/logic/generated';
+const outputDirectory = '../src/main/mm3d/logic/generated';
 
 /** Settings the rules read directly. */
 const settings = new Set(['SkipBombersMinigame']);
@@ -501,15 +501,21 @@ export const readLogicValues = (count: (variable: LogicVariable) => number): Log
 ${[...variables].map(([name, type]) => `  ${name}: count('${name}')${type === 'flag' ? ' > 0' : ''}`).join(',\n')}
 });
 
-/** Every item by the generator's key, with its name in the seed and the variable it sets. */
+/**
+ * Every item by the generator's key, with its name in the seed, the variable it sets, and its
+ * get-item ID.
+ */
 export const items = {
 ${[...items]
   .map(
     ([key, item]) =>
-      `  ${key}: { name: ${quote(item.name)}, variable: ${item.variable === null ? 'null' : quote(item.variable)} }`
+      `  ${key}: { name: ${quote(item.name)}, variable: ${item.variable === null ? 'null' : quote(item.variable)}, getItemId: ${item.getItemId} }`
   )
   .join(',\n')}
-} as const satisfies Record<string, { name: string; variable: LogicVariable | null }>;
+} as const satisfies Record<
+  string,
+  { name: string; variable: LogicVariable | null; getItemId: number }
+>;
 
 export type ItemKey = keyof typeof items;
 

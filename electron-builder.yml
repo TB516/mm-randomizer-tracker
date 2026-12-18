@@ -25,7 +25,9 @@ flatpak:
   runtimeVersion: '26.08'
   baseVersion: '26.08'
   # Replaces the defaults, which include read and write access to all of home. The seed can be
-  # anywhere, so files are readable but not writable, and the network reaches Azahar.
+  # anywhere, so files are readable but not writable, the network reaches Azahar and Archipelago
+  # servers, and the desktop keyring (Secret Service, or KWallet on KDE) encrypts saved room
+  # passwords.
   finishArgs:
     - --socket=wayland
     - --socket=fallback-x11
@@ -33,6 +35,9 @@ flatpak:
     - --device=dri
     - --share=network
     - --filesystem=host:ro
+    - --talk-name=org.freedesktop.secrets
+    - --talk-name=org.kde.kwalletd6
+    - --talk-name=org.kde.kwalletd5
   # The name and summary app managers show. `pnpm build:linux` makes the .gz from the .xml.
   files:
     - - build/flatpak/io.github.tb516.mm3d_randomizer_tracker.xml.gz

@@ -1,31 +1,9 @@
-import { Context, Effect, FiberHandle, Layer, Option, Stream } from 'effect';
+import { Context, Effect, FiberHandle, Option, Stream } from 'effect';
 
-import type { CheckNeeds, ChecksNeeds, TrackerState } from '../shared/tracker-state';
-import { addFoundItems, type FoundItem } from './found-items';
-import { GameConnection, type GameStatus } from './game/connection';
-import { findChecksNeeds } from './logic/check-needs';
-import { findItemKey, findLocationsInLogic, type LogicSeed } from './logic/engine';
-import { CurrentSeed, type SeedStatus } from './seed/current-seed';
-import type { SeedCheck } from './seed/place-in-zone';
-
-/**
- * Finds which of the seed's checks the game says are collected.
- *
- * @param checks - The seed's checks.
- * @param game - The current game status.
- * @returns Whether each check is collected, and the table indexes of every collected copy.
- */
-const findCollected = (checks: ReadonlyArray<SeedCheck>, game: GameStatus) => {
-  const snapshot = game.status === 'tracking' ? game.snapshot : null;
-
-  // The game marks every copy of a shared item together, but any one is enough.
-  const collected = checks.map((check) =>
-    check.indexes.some((index) => snapshot?.collected[index] === 1)
-  );
-  const indexes = checks.flatMap((check, at) => (collected[at] ? check.indexes : []));
-
-  return { collected, indexes };
-};
+import type { CheckNeeds, ChecksNeeds, SessionChoice, TrackerState } from '../shared/tracker-state';
+import { addFoundItems, emptyInventory, type FoundItem } from './found-items';
+import type { Game, GameCheck } from './game';
+import type { Progress, Source, SourceState } from './source';
 
 /**
  * Lists the items found at collected checks and the starting items. Only collected checks count,
@@ -33,75 +11,23 @@ const findCollected = (checks: ReadonlyArray<SeedCheck>, game: GameStatus) => {
  *
  * @param checks - The seed's checks.
  * @param collected - Whether each check is collected.
- * @param logic - What logic knows about the seed, for the starting items.
+ * @param startingItems - The starting items the game says to add.
  * @returns Each item found, and where.
  */
 const findFoundItems = (
-  checks: ReadonlyArray<SeedCheck>,
+  checks: ReadonlyArray<GameCheck>,
   collected: ReadonlyArray<boolean>,
-  logic: LogicSeed
+  startingItems: ReadonlyArray<FoundItem['name']>
 ): ReadonlyArray<FoundItem> => [
-  ...logic.startingItems.map((key) => ({ key, source: 'starting' as const })),
+  ...startingItems.map((name) => ({ name, source: 'starting' as const })),
   // A shared item counts once, at the check the overall total counts it at.
   ...checks.flatMap((check, at) => {
-    const key = findItemKey(check.item);
-    return collected[at] && !check.countedElsewhere && key ? [{ key, source: at }] : [];
+    const name = check.item?.key;
+    return collected[at] && !check.countedElsewhere && name ? [{ name, source: at }] : [];
   })
 ];
 
-/**
- * Combines the seed and the game into what the page shows.
- *
- * @param seed - The current seed status.
- * @param game - The current game status.
- * @returns The page's state.
- */
-const toTrackerState = (seed: SeedStatus, game: GameStatus): TrackerState => {
-  const snapshot = game.status === 'tracking' ? game.snapshot : null;
-  const checks = seed.status === 'loaded' ? seed.checks : [];
-  const logic = seed.status === 'loaded' ? seed.logic : null;
-
-  const { collected, indexes } = findCollected(checks, game);
-  const locationsInLogic = snapshot && logic ? findLocationsInLogic(logic, indexes) : null;
-  const shown =
-    snapshot &&
-    logic &&
-    addFoundItems(snapshot.inventory, findFoundItems(checks, collected, logic));
-
-  /**
-   * Works out whether logic can reach a check.
-   *
-   * @param check - The check.
-   * @returns Null until the game is read, since nothing is known about what's been found.
-   */
-  const inLogic = (check: SeedCheck) => {
-    if (!locationsInLogic) return null;
-
-    // A check made of several copies is in logic when any of them is.
-    return check.locations.some((location) => locationsInLogic.has(location));
-  };
-
-  return {
-    // The page gets the statuses without the data attached to them.
-    seed: seed.status === 'loaded' ? { status: 'loaded', path: seed.path, id: seed.id } : seed,
-    game: game.status === 'tracking' ? { status: 'tracking' } : game,
-    checks: checks.map((check, at) => ({
-      id: at,
-      name: check.name,
-      zone: check.zone,
-      collected: collected[at] ?? false,
-      inLogic: inLogic(check),
-      countedElsewhere: check.countedElsewhere,
-      // Only a collected check says what it gave, so the page never learns an item early.
-      item: collected[at] ? { key: findItemKey(check.item), name: check.item } : null
-    })),
-    inventory: shown?.inventory ?? null,
-    bottleContents: shown?.bottleContents ?? [],
-    foundAt: shown?.sources ?? {}
-  };
-};
-
-/** Publishes what the page should show. */
+/** Publishes what the page should show for a session. Each session builds its own. */
 export class Tracker extends Context.Service<
   Tracker,
   {
@@ -109,106 +35,176 @@ export class Tracker extends Context.Service<
     readonly changes: Stream.Stream<TrackerState>;
 
     /**
-     * Works out what checks out of logic need, from the seed and game as they are now.
+     * Works out what checks out of logic need, from the seed and progress as they are now.
      *
      * @param ids - The checks' `id`s from the state.
      * @returns The checks out of logic and not collected, by ID.
      */
     readonly findNeeds: (ids: ReadonlyArray<number>) => Effect.Effect<ChecksNeeds>;
+
+    /** Starts the session's source again, after tracking stopped on an unexpected error. */
+    readonly restart: Effect.Effect<void>;
   }
->()('mm3d-randomizer-tracker/main/Tracker') {
-  /** Tracker live layer. */
-  static readonly layer = Layer.effect(
-    Tracker,
-    Effect.gen(function* () {
-      const seed = yield* CurrentSeed;
-      const game = yield* GameConnection;
+>()('mm3d-randomizer-tracker/main/Tracker') {}
 
-      const changes = Stream.zipLatest(seed.changes, game.changes).pipe(
-        Stream.map(([seedStatus, gameStatus]) => toTrackerState(seedStatus, gameStatus)),
-        // Polling republishes the game status every time, so only pass on real changes.
-        Stream.changes
-      );
+/**
+ * Builds a session's tracker from its source and game. A plain function rather than `Effect.fn`,
+ * which can't keep the seed's type parameter.
+ *
+ * @param session - The session, which the page's state names.
+ * @param source - Where the seed and progress come from.
+ * @param game - The game the seed is for.
+ * @returns The tracker. Its background work stops when the scope closes.
+ */
+export const makeTracker = <Seed extends { readonly id: string }>(
+  session: SessionChoice,
+  source: Source<Seed>,
+  game: Game<Seed>
+) =>
+  Effect.gen(function* () {
+    /**
+     * Combines what the source read and what the game works out from it into what the page shows.
+     *
+     * @param state - The source's state.
+     * @returns The page's state.
+     */
+    const toTrackerState = ({ status, seed, progress }: SourceState<Seed>): TrackerState => {
+      const empty = {
+        session,
+        seedId: seed?.id ?? null,
+        status,
+        checks: [],
+        inventory: null,
+        bottleContents: [],
+        foundAt: {}
+      };
+      if (!seed) return empty;
 
-      // Needs only change when the seed or the collected checks do, so they're kept until then.
-      let cache: {
-        readonly seed: SeedStatus | null;
-        /** The collected table indexes, joined. */
-        readonly collected: string;
-        readonly needs: Map<number, CheckNeeds>;
-      } = { seed: null, collected: '', needs: new Map() };
+      const checks = game.checks(seed);
+      const collected = progress && game.collected(seed, progress.checked);
+      // Null until tracking, since nothing is known about what's been found.
+      const inLogic = progress && game.inLogic(seed, progress);
+      const checkItems = progress && game.checkItems?.(seed, progress);
+      // A source with no live inventory builds it from what's been found alone.
+      const found =
+        progress &&
+        collected &&
+        (game.foundItems?.(seed, progress) ??
+          findFoundItems(checks, collected, game.startingItems(seed)));
+      const shown =
+        progress && found && addFoundItems(progress.held ?? emptyInventory, found, game.baseHearts);
 
-      const findNeeds = Effect.fn('findNeeds')(function* (ids: ReadonlyArray<number>) {
-        // Both streams start with their current status.
-        const current = yield* Stream.runHead(Stream.zipLatest(seed.changes, game.changes));
-        if (Option.isNone(current)) return {};
+      return {
+        ...empty,
+        checks: checks.map((check, at) => ({
+          id: at,
+          name: check.name,
+          zone: check.zone,
+          collected: collected?.[at] ?? false,
+          inLogic: inLogic?.[at] ?? null,
+          countedElsewhere: check.countedElsewhere,
+          // Only a collected check says what it gave, so the page never learns an item early.
+          item: collected?.[at] ? (checkItems?.[at] ?? check.item) : null
+        })),
+        inventory: shown?.inventory ?? null,
+        bottleContents: shown?.bottleContents ?? [],
+        foundAt: shown?.sources ?? {}
+      };
+    };
 
-        const [seedStatus, gameStatus] = current.value;
-        if (seedStatus.status !== 'loaded') return {};
-        if (gameStatus.status !== 'tracking') return {};
+    const changes = source.changes.pipe(
+      Stream.map(toTrackerState),
+      // Polling republishes the source's state every time, so only pass on real changes.
+      Stream.changes
+    );
 
-        const { checks, logic } = seedStatus;
-        const { collected, indexes } = findCollected(checks, gameStatus);
-        const collectedKey = indexes.join(' ');
-        if (cache.seed !== seedStatus || cache.collected !== collectedKey) {
-          cache = { seed: seedStatus, collected: collectedKey, needs: new Map() };
-        }
+    /**
+     * Identifies the progress state that affects logic and needs (collected checks and, in
+     * multiworld, received items), so needs are kept until it changes.
+     *
+     * @param seed - The seed.
+     * @param progress - The player's progress.
+     * @returns A key that changes whenever collected checks or received items do.
+     */
+    const progressKey = (seed: Seed, progress: Progress) => {
+      const checksKey = game
+        .collected(seed, progress.checked)
+        .map((each) => (each ? '1' : '0'))
+        .join('');
+      if (!progress.received) return checksKey;
 
-        const unknown = ids.flatMap((id) => {
-          const check = checks[id];
-          return check && !collected[id] && !cache.needs.has(id)
-            ? [{ id, locations: check.locations }]
-            : [];
-        });
-        for (const [id, needs] of findChecksNeeds(logic, indexes, unknown)) {
+      return `${checksKey}|${progress.received.map((item) => item.name).join('\0')}`;
+    };
+
+    // Needs only change when the seed, collected checks, or received items do.
+    let cache: {
+      readonly seed: Seed | null;
+      readonly progress: string;
+      readonly needs: Map<number, CheckNeeds>;
+    } = { seed: null, progress: '', needs: new Map() };
+
+    const findNeeds = Effect.fn('Tracker.findNeeds')(function* (ids: ReadonlyArray<number>) {
+      // The source starts with its current state.
+      const current = yield* Stream.runHead(source.changes);
+      if (Option.isNone(current)) return {};
+
+      const { seed, progress } = current.value;
+      if (!seed || !progress) return {};
+
+      const key = progressKey(seed, progress);
+      if (cache.seed !== seed || cache.progress !== key) {
+        cache = { seed, progress: key, needs: new Map() };
+      }
+
+      const unknown = ids.filter((id) => !cache.needs.has(id));
+      if (unknown.length > 0) {
+        for (const [id, needs] of game.findNeeds(seed, progress, unknown)) {
           cache.needs.set(id, needs);
         }
+      }
 
-        return Object.fromEntries(
-          ids.flatMap((id) => {
-            const needs = cache.needs.get(id);
-            return needs ? [[id, needs] as const] : [];
-          })
-        );
-      });
-
-      /**
-       * Works out every zone's needs ahead of time, so opening a zone shows them at once. One zone
-       * at a time, with a pause between, so reading the game and answering the page never wait
-       * long. Each zone uses the seed and game as they are by then.
-       *
-       * @param checks - The seed's checks.
-       */
-      const findAllNeeds = Effect.fn('findAllNeeds')(function* (checks: ReadonlyArray<SeedCheck>) {
-        const idsByZone = Map.groupBy(checks.keys(), (id) => checks[id]?.zone);
-        for (const ids of idsByZone.values()) {
-          yield* Effect.sleep('1 millis');
-          yield* findNeeds(ids);
-        }
-      });
-
-      // Starts again whenever the seed or the collected checks change, dropping a run that's out
-      // of date.
-      const findingAllNeeds = yield* FiberHandle.make();
-      yield* Stream.zipLatest(seed.changes, game.changes).pipe(
-        Stream.map(([seedStatus, gameStatus]) => ({
-          seedStatus,
-          // Null until tracking, so reaching a new file with nothing collected still counts.
-          collected:
-            seedStatus.status === 'loaded' && gameStatus.status === 'tracking'
-              ? findCollected(seedStatus.checks, gameStatus).indexes.join(' ')
-              : null
-        })),
-        Stream.changesWith((a, b) => a.seedStatus === b.seedStatus && a.collected === b.collected),
-        Stream.runForEach(({ seedStatus }) =>
-          seedStatus.status === 'loaded'
-            ? FiberHandle.run(findingAllNeeds, findAllNeeds(seedStatus.checks))
-            : FiberHandle.clear(findingAllNeeds)
-        ),
-        Effect.forkScoped
+      return Object.fromEntries(
+        ids.flatMap((id) => {
+          const needs = cache.needs.get(id);
+          return needs ? [[id, needs] as const] : [];
+        })
       );
+    });
 
-      return Tracker.of({ changes, findNeeds });
-    })
-  ).pipe(Layer.provide(Layer.mergeAll(CurrentSeed.layer, GameConnection.layer)));
-}
+    /**
+     * Works out every zone's needs ahead of time, so opening a zone shows them at once. One zone
+     * at a time, with a pause between, so reading the game and answering the page never wait
+     * long. Each zone uses the seed and progress as they are by then.
+     *
+     * @param checks - The seed's checks.
+     */
+    const findAllNeeds = Effect.fn('Tracker.findAllNeeds')(function* (
+      checks: ReadonlyArray<GameCheck>
+    ) {
+      const idsByZone = Map.groupBy(checks.keys(), (id) => checks[id]?.zone);
+      for (const ids of idsByZone.values()) {
+        yield* Effect.sleep('1 millis');
+        yield* findNeeds(ids);
+      }
+    });
+
+    // Starts again whenever the seed, collected checks, or received items change, dropping a run
+    // that's out of date.
+    const findingAllNeeds = yield* FiberHandle.make();
+    yield* source.changes.pipe(
+      Stream.map(({ seed, progress }) => ({
+        seed,
+        // Null until tracking, so reaching a new file with nothing collected still counts.
+        progress: seed && progress && progressKey(seed, progress)
+      })),
+      Stream.changesWith((a, b) => a.seed === b.seed && a.progress === b.progress),
+      Stream.runForEach(({ seed }) =>
+        seed
+          ? FiberHandle.run(findingAllNeeds, findAllNeeds(game.checks(seed)))
+          : FiberHandle.clear(findingAllNeeds)
+      ),
+      Effect.forkScoped
+    );
+
+    return Tracker.of({ changes, findNeeds, restart: source.restart });
+  });

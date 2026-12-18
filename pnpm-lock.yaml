@@ -14,6 +14,9 @@ importers:
       '@electron-toolkit/utils':
         specifier: ^4.0.0
         version: 4.0.0(electron@44.11.3(supports-color@7.2.0))
+      archipelago.js:
+        specifier: ^2.1.0
+        version: 2.1.0
       effect:
         specifier: 4.1.4
         version: 4.1.4
@@ -57,6 +60,9 @@ importers:
       tree-sitter-cpp:
         specifier: ^0.23.4
         version: 0.23.4
+      tree-sitter-python:
+        specifier: ^0.25.0
+        version: 0.25.0
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -784,6 +790,10 @@ packages:
     peerDependencies:
       dmg-builder: 26.18.0
       electron-builder-squirrel-windows: 26.18.0
+
+  archipelago.js@2.1.0:
+    resolution: {integrity: sha512-9Zq/lyhSHgUfzHNAm5NyBk1Kl10hf55/jQ1Navz6Z/Wz49bd4MRzbS8CcWDnQd7IoBH8s1p4cVn69iyHaljQKA==}
+    engines: {node: '>= 18.0.0'}
 
   argparse@2.0.1:
     resolution: {integrity: sha512-8+9WqebbFzpX9OR+Wa6O29asIogeRMzcGtAINdpMHHyAg10f05aSFVBbcEqGf/PXw1EjAZ+q2/bEBg3DvurK3Q==}
@@ -1898,6 +1908,14 @@ packages:
       tree-sitter:
         optional: true
 
+  tree-sitter-python@0.25.0:
+    resolution: {integrity: sha512-eCmJx6zQa35GxaCtQD+wXHOhYqBxEL+bp71W/s3fcDMu06MrtzkVXR437dRrCrbrDbyLuUDJpAgycs7ncngLXw==}
+    peerDependencies:
+      tree-sitter: ^0.25.0
+    peerDependenciesMeta:
+      tree-sitter:
+        optional: true
+
   truncate-utf8-bytes@1.0.2:
     resolution: {integrity: sha512-95Pu1QXQvruGEhv62XCMO3Mm90GscOCClvrIUwCM0PYOXK3kaF3l3sIHxx71ThJfcbM2O5Au6SO3AWCSEfW4mQ==}
 
@@ -2775,6 +2793,8 @@ snapshots:
       which: 5.0.0
     transitivePeerDependencies:
       - supports-color
+
+  archipelago.js@2.1.0: {}
 
   argparse@2.0.1: {}
 
@@ -3919,6 +3939,11 @@ snapshots:
       node-addon-api: 8.9.2
       node-gyp-build: 4.8.4
       tree-sitter-c: 0.23.6
+
+  tree-sitter-python@0.25.0:
+    dependencies:
+      node-addon-api: 8.9.2
+      node-gyp-build: 4.8.4
 
   truncate-utf8-bytes@1.0.2:
     dependencies:

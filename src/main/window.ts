@@ -13,7 +13,6 @@ export const createWindow = (): BrowserWindow => {
     minWidth: 1024,
     minHeight: 680,
     show: false,
-    autoHideMenuBar: true,
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),

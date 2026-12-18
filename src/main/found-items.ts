@@ -2,14 +2,16 @@ import type { DungeonItems, DungeonPart, Inventory, Upgrade } from '../shared/in
 import {
   type BossRemains,
   type InventoryItem,
+  type ItemName,
   type Song,
   shields,
   swords,
   type Temple,
+  type TempleItemName,
+  templeItemSuffixes,
   temples
 } from '../shared/items';
 import type { ItemSource, ItemSources, SourceId } from '../shared/tracker-state';
-import type { ItemKey } from './logic/generated/items';
 
 /** What finding an item adds to the inventory. */
 type Find =
@@ -17,18 +19,25 @@ type Find =
   | { readonly kind: 'song'; readonly song: Song }
   /** A half of the Goron Lullaby: the intro first, then the full song. */
   | { readonly kind: 'lullaby' }
+  | { readonly kind: 'lullabyIntro' }
   | { readonly kind: 'remains'; readonly remains: BossRemains }
   | { readonly kind: 'notebook' }
-  /** What a bottle holds, whether it comes with a new bottle or goes in one already held. */
+  /** A new bottle, holding `Bottle` for an empty one. */
+  | { readonly kind: 'bottle'; readonly item: InventoryItem }
+  /** What goes in a bottle already held. */
   | { readonly kind: 'bottleContents'; readonly item: InventoryItem }
   /** An upgrade to a level, or a progressive one to the level after the last found. */
   | { readonly kind: 'upgrade'; readonly upgrade: Upgrade; readonly level: number | 'next' }
-  | { readonly kind: 'dungeon'; readonly temple: Temple; readonly part: DungeonPart };
+  | { readonly kind: 'dungeon'; readonly temple: Temple; readonly part: DungeonPart }
+  | { readonly kind: 'strayFairy'; readonly temple: Temple }
+  | { readonly kind: 'heartContainer' | 'heartPiece' | 'doubleDefense' }
+  | { readonly kind: 'token'; readonly area: 'swamp' | 'ocean' };
 
 const item = (inventoryItem: InventoryItem): Find => ({ kind: 'item', item: inventoryItem });
 const mask = (inventoryItem: InventoryItem): Find => ({ kind: 'mask', item: inventoryItem });
 const trade = (inventoryItem: InventoryItem): Find => ({ kind: 'trade', item: inventoryItem });
 const song = (name: Song): Find => ({ kind: 'song', song: name });
+const bottle = (inventoryItem: InventoryItem): Find => ({ kind: 'bottle', item: inventoryItem });
 const contents = (inventoryItem: InventoryItem): Find => ({
   kind: 'bottleContents',
   item: inventoryItem
@@ -40,173 +49,229 @@ const upgrade = (name: Upgrade, level: number | 'next'): Find => ({
   level
 });
 
-/** Each temple's prefix in the generator's item keys. */
-const templePrefixes: Readonly<Record<Temple, string>> = {
-  Woodfall: 'WOODFALL_TEMPLE',
-  Snowhead: 'SNOWHEAD_TEMPLE',
-  GreatBay: 'GBT',
-  StoneTower: 'STONE_TOWER_TEMPLE'
+/** Every mask, which the mask screen shows. */
+const masks: Record<Extract<ItemName, `ITEM_MASK_${string}`>, Find> = {
+  ITEM_MASK_POSTMAN: mask('PostmanHat'),
+  ITEM_MASK_ALL_NIGHT: mask('AllNightMask'),
+  ITEM_MASK_BLAST: mask('BlastMask'),
+  ITEM_MASK_STONE: mask('StoneMask'),
+  ITEM_MASK_GREAT_FAIRY: mask('GreatFairyMask'),
+  ITEM_MASK_DEKU: mask('DekuMask'),
+  ITEM_MASK_KEATON: mask('KeatonMask'),
+  ITEM_MASK_BREMEN: mask('BremenMask'),
+  ITEM_MASK_BUNNY: mask('BunnyHood'),
+  ITEM_MASK_DON_GERO: mask('DonGeroMask'),
+  ITEM_MASK_SCENTS: mask('MaskOfScents'),
+  ITEM_MASK_GORON: mask('GoronMask'),
+  ITEM_MASK_ROMANI: mask('RomaniMask'),
+  ITEM_MASK_CIRCUS_LEADER: mask('CircusLeaderMask'),
+  ITEM_MASK_KAFEIS_MASK: mask('KafeiMask'),
+  ITEM_MASK_COUPLE: mask('CoupleMask'),
+  ITEM_MASK_TRUTH: mask('MaskOfTruth'),
+  ITEM_MASK_ZORA: mask('ZoraMask'),
+  ITEM_MASK_KAMARO: mask('KamaroMask'),
+  ITEM_MASK_GIBDO: mask('GibdoMask'),
+  ITEM_MASK_GARO: mask('GaroMask'),
+  ITEM_MASK_CAPTAIN: mask('CaptainHat'),
+  ITEM_MASK_GIANT: mask('GiantMask'),
+  ITEM_MASK_FIERCE_DEITY: mask('FierceDeityMask')
 };
 
-/** Each dungeon part's suffix in the generator's item keys. */
+/** Every song, and the Lullaby's intro. */
+const songs: Record<Extract<ItemName, `ITEM_SONG_${string}`>, Find> = {
+  ITEM_SONG_TIME: song('SongOfTime'),
+  ITEM_SONG_HEALING: song('SongOfHealing'),
+  ITEM_SONG_EPONA: song('EponasSong'),
+  ITEM_SONG_SOARING: song('SongOfSoaring'),
+  ITEM_SONG_STORMS: song('SongOfStorms'),
+  ITEM_SONG_SONATA: song('SonataOfAwakening'),
+  ITEM_SONG_LULLABY: song('GoronLullaby'),
+  ITEM_SONG_LULLABY_INTRO: { kind: 'lullabyIntro' },
+  ITEM_SONG_NOVA: song('NewWaveBossaNova'),
+  ITEM_SONG_ELEGY: song('ElegyOfEmptiness'),
+  ITEM_SONG_OATH: song('OathToOrder')
+};
+
+/** Each dungeon part's name before its temple suffix, like `ITEM_KEY_SMALL_WOODFALL`. */
 const dungeonParts = [
-  ['smallKey', 'SMALL_KEY'],
-  ['bossKey', 'BOSS_KEY'],
-  ['map', 'MAP'],
-  ['compass', 'COMPASS']
+  ['smallKey', 'ITEM_KEY_SMALL'],
+  ['bossKey', 'ITEM_KEY_BOSS'],
+  ['map', 'ITEM_DUNGEON_MAP'],
+  ['compass', 'ITEM_COMPASS']
 ] as const satisfies ReadonlyArray<readonly [DungeonPart, string]>;
 
+/** Each temple's keys, dungeon items, and stray fairies. */
+const templeFinds: Partial<Record<TempleItemName, Find>> = {};
+for (const temple of temples) {
+  const suffix = templeItemSuffixes[temple];
+  for (const [part, name] of dungeonParts) {
+    templeFinds[`${name}_${suffix}`] = { kind: 'dungeon', temple, part };
+  }
+  templeFinds[`ITEM_STRAY_FAIRIES_${suffix}`] = { kind: 'strayFairy', temple };
+}
+
 /**
- * What each of the generator's items adds, for the items the inventory shows. Refills like Bombs
- * (5) aren't here: getting one without the item doesn't give it, so those tiles go by the save.
- * Hearts, Skulltula tokens, bottles, and stray fairies go by the save too.
+ * What each item adds, for the items the inventory shows. Refills like `ITEM_BOMBS_5` aren't here:
+ * getting one without the item doesn't give it. Clock Town's stray fairy isn't either, since the
+ * inventory has nowhere to show it.
  */
-const finds: Partial<Record<ItemKey, Find>> = {
-  FIRE_ARROWS: item('FireArrow'),
-  ICE_ARROWS: item('IceArrow'),
-  LIGHT_ARROWS: item('LightArrow'),
-  DEKU_STICK: item('DekuStick'),
-  POWDER_KEG: item('PowderKeg'),
-  PICTOGRAPH_BOX: item('PictographBox'),
-  LENS_OF_TRUTH: item('LensOfTruth'),
-  HOOKSHOT: item('Hookshot'),
-  GREAT_FAIRYS_SWORD: item('GreatFairySword'),
-  MAGIC_BEAN: item('MagicBean'),
-  OCARINA_OF_TIME: item('Ocarina'),
+const finds: Partial<Record<ItemName, Find>> = {
+  ...masks,
+  ...songs,
+  ...templeFinds,
 
-  MOONS_TEAR: trade('MoonTear'),
-  LAND_TITLE: trade('LandTitleDeed'),
-  SWAMP_TITLE: trade('SwampTitleDeed'),
-  MOUNTAIN_TITLE: trade('MountainTitleDeed'),
-  OCEAN_TITLE: trade('OceanTitleDeed'),
-  ROOM_KEY: trade('RoomKey'),
-  LETTER_KAFEI: trade('LetterToKafei'),
-  PENDANT_MEMORIES: trade('PendantOfMemories'),
-  LETTER_MAMA: trade('LetterToMama'),
+  ITEM_ARROW_FIRE: item('FireArrow'),
+  ITEM_ARROW_ICE: item('IceArrow'),
+  ITEM_ARROW_LIGHT: item('LightArrow'),
+  ITEM_DEKU_STICK: item('DekuStick'),
+  ITEM_POWDER_KEG: item('PowderKeg'),
+  ITEM_PICTOGRAPH_BOX: item('PictographBox'),
+  ITEM_LENS_OF_TRUTH: item('LensOfTruth'),
+  ITEM_HOOKSHOT: item('Hookshot'),
+  ITEM_SWORD_GREAT_FAIRY: item('GreatFairySword'),
+  ITEM_MAGIC_BEANS: item('MagicBean'),
+  ITEM_OCARINA_OF_TIME: item('Ocarina'),
+  ITEM_PROGRESSIVE_BOMBCHU_BAG: item('Bombchu'),
 
-  POSTMANS_HAT: mask('PostmanHat'),
-  ALL_NIGHT_MASK: mask('AllNightMask'),
-  BLAST_MASK: mask('BlastMask'),
-  STONE_MASK: mask('StoneMask'),
-  GREAT_FAIRYS_MASK: mask('GreatFairyMask'),
-  DEKU_MASK: mask('DekuMask'),
-  KEATON_MASK: mask('KeatonMask'),
-  BREMEN_MASK: mask('BremenMask'),
-  BUNNY_HOOD: mask('BunnyHood'),
-  DON_GEROS_MASK: mask('DonGeroMask'),
-  MASK_OF_SCENTS: mask('MaskOfScents'),
-  GORON_MASK: mask('GoronMask'),
-  ROMANIS_MASK: mask('RomaniMask'),
-  CIRCUS_LEADERS_MASK: mask('CircusLeaderMask'),
-  KAFEIS_MASK: mask('KafeiMask'),
-  COUPLES_MASK: mask('CoupleMask'),
-  MASK_OF_TRUTH: mask('MaskOfTruth'),
-  ZORA_MASK: mask('ZoraMask'),
-  KAMAROS_MASK: mask('KamaroMask'),
-  GIBDOS_MASK: mask('GibdoMask'),
-  GAROS_MASK: mask('GaroMask'),
-  CAPTAINS_HAT: mask('CaptainHat'),
-  GIANTS_MASK: mask('GiantMask'),
-  FIERCE_DEITY_MASK: mask('FierceDeityMask'),
+  ITEM_MOONS_TEAR: trade('MoonTear'),
+  ITEM_DEED_LAND: trade('LandTitleDeed'),
+  ITEM_DEED_SWAMP: trade('SwampTitleDeed'),
+  ITEM_DEED_MOUNTAIN: trade('MountainTitleDeed'),
+  ITEM_DEED_OCEAN: trade('OceanTitleDeed'),
+  ITEM_ROOM_KEY: trade('RoomKey'),
+  ITEM_LETTER_TO_KAFEI: trade('LetterToKafei'),
+  ITEM_PENDANT_OF_MEMORIES: trade('PendantOfMemories'),
+  ITEM_LETTER_MAMA: trade('LetterToMama'),
 
-  SONG_OF_TIME: song('SongOfTime'),
-  SONG_OF_HEALING: song('SongOfHealing'),
-  EPONAS_SONG: song('EponasSong'),
-  SONG_OF_SOARING: song('SongOfSoaring'),
-  SONG_OF_STORMS: song('SongOfStorms'),
-  SONATA_OF_AWAKENING: song('SonataOfAwakening'),
-  NEW_WAVE_BOSSA_NOVA: song('NewWaveBossaNova'),
-  ELEGY_OF_EMPTINESS: song('ElegyOfEmptiness'),
-  OATH_TO_ORDER: song('OathToOrder'),
-  PROGRESSIVE_LULLABY: { kind: 'lullaby' },
+  ITEM_PROGRESSIVE_LULLABY: { kind: 'lullaby' },
+  ITEM_REMAINS_ODOLWA: remains('Odolwa'),
+  ITEM_REMAINS_GOHT: remains('Goht'),
+  ITEM_REMAINS_GYORG: remains('Gyorg'),
+  ITEM_REMAINS_TWINMOLD: remains('Twinmold'),
+  ITEM_BOMBERS_NOTEBOOK: { kind: 'notebook' },
 
-  ODOLWAS_REMAINS: remains('Odolwa'),
-  GOHTS_REMAINS: remains('Goht'),
-  GYORGS_REMAINS: remains('Gyorg'),
-  TWINMOLDS_REMAINS: remains('Twinmold'),
-  BOMBERS_NOTEBOOK: { kind: 'notebook' },
+  // Only items that grant a new bottle (other bottled items share IDs with refills).
+  ITEM_BOTTLE: bottle('Bottle'),
+  ITEM_MILK_BOTTLE: bottle('Milk'),
+  // The game's own name for the get-item ID of a bottle of red potion.
+  ITEM_LONGSHOT: bottle('RedPotion'),
+  ITEM_GOLD_DUST: bottle('GoldDust'),
+  ITEM_CHATEAU: bottle('ChateauRomani'),
+  ITEM_MYSTERY_MILK: bottle('MysteryMilk'),
+  ITEM_MILK: contents('Milk'),
+  ITEM_DEKU_PRINCESS: contents('DekuPrincess'),
+  ITEM_ZORA_EGG: contents('ZoraEgg'),
+  ITEM_SEAHORSE: contents('SeaHorse'),
 
-  BOTTLE_WITH_MILK: contents('Milk'),
-  MILK: contents('Milk'),
-  BOTTLE_WITH_RED_POTION: contents('RedPotion'),
-  GOLD_DUST: contents('GoldDust'),
-  CHATEAU_ROMANI: contents('ChateauRomani'),
-  BOTTLE_WITH_MYSTERY_MILK: contents('MysteryMilk'),
-  DEKU_PRINCESS: contents('DekuPrincess'),
-  ZORA_EGG: contents('ZoraEgg'),
-  SEAHORSE: contents('SeaHorse'),
+  ITEM_SWORD_KOKIRI: upgrade('sword', 1),
+  ITEM_SWORD_RAZOR: upgrade('sword', 2),
+  ITEM_SWORD_GILDED: upgrade('sword', 3),
+  ITEM_PROGRESSIVE_SWORD: upgrade('sword', 'next'),
+  ITEM_SHIELD_HERO: upgrade('shield', 1),
+  ITEM_SHIELD_MIRROR: upgrade('shield', 2),
+  ITEM_PROGRESSIVE_SHIELD: upgrade('shield', 'next'),
+  ITEM_BOW: upgrade('quiver', 1),
+  ITEM_QUIVER_40: upgrade('quiver', 2),
+  ITEM_QUIVER_50: upgrade('quiver', 3),
+  ITEM_PROGRESSIVE_BOW: upgrade('quiver', 'next'),
+  ITEM_BOMB_BAG_20: upgrade('bombBag', 1),
+  ITEM_BOMB_BAG_30: upgrade('bombBag', 2),
+  ITEM_BOMB_BAG_40: upgrade('bombBag', 3),
+  ITEM_PROGRESSIVE_BOMB_BAG: upgrade('bombBag', 'next'),
+  ITEM_WALLET_ADULT: upgrade('wallet', 1),
+  ITEM_WALLET_GIANT: upgrade('wallet', 2),
+  ITEM_PROGRESSIVE_WALLET: upgrade('wallet', 'next'),
+  ITEM_MAGIC_METER: upgrade('magic', 1),
+  ITEM_MAGIC_METER_DOUBLE: upgrade('magic', 2),
+  ITEM_PROGRESSIVE_MAGIC: upgrade('magic', 'next'),
 
-  KOKIRI_SWORD: upgrade('sword', 1),
-  RAZOR_SWORD: upgrade('sword', 2),
-  GILDED_SWORD: upgrade('sword', 3),
-  PROGRESSIVE_SWORD: upgrade('sword', 'next'),
-  HEROS_SHIELD: upgrade('shield', 1),
-  BUY_HEROS_SHIELD: upgrade('shield', 1),
-  MIRROR_SHIELD: upgrade('shield', 2),
-  HEROS_BOW: upgrade('quiver', 1),
-  LARGE_QUIVER: upgrade('quiver', 2),
-  LARGEST_QUIVER: upgrade('quiver', 3),
-  PROGRESSIVE_BOW: upgrade('quiver', 'next'),
-  BOMB_BAG: upgrade('bombBag', 1),
-  BIG_BOMB_BAG: upgrade('bombBag', 2),
-  BIGGEST_BOMB_BAG: upgrade('bombBag', 3),
-  PROGRESSIVE_BOMB_BAG: upgrade('bombBag', 'next'),
-  ADULT_WALLET: upgrade('wallet', 1),
-  GIANT_WALLET: upgrade('wallet', 2),
-  PROGRESSIVE_WALLET: upgrade('wallet', 'next'),
-  MAGIC_POWER: upgrade('magic', 1),
-  EXTENDED_MAGIC_POWER: upgrade('magic', 2),
-  PROGRESSIVE_MAGIC_METER: upgrade('magic', 'next')
+  ITEM_HEART_CONTAINER: { kind: 'heartContainer' },
+  ITEM_HEART_PIECE_2: { kind: 'heartPiece' },
+  ITEM_DOUBLE_DEFENSE: { kind: 'doubleDefense' },
+  ITEM_SKULL_TOKEN_SWAMP: { kind: 'token', area: 'swamp' },
+  ITEM_SKULL_TOKEN_OCEAN: { kind: 'token', area: 'ocean' }
 };
 
 /**
- * Finds what an item adds to the inventory.
+ * Whether the inventory shows anything for an item.
  *
- * @param key - The item's key.
- * @returns What it adds, or undefined for an item the inventory doesn't show.
+ * @param name - The item's name.
+ * @returns Whether a rule says what it adds.
  */
-const findOf = (key: ItemKey): Find | undefined => {
-  const listed = finds[key];
-  if (listed) return listed;
+export const hasFindRule = (name: ItemName) => finds[name] !== undefined;
 
-  // A temple's keys and dungeon items, like `GBT_SMALL_KEY`.
-  for (const temple of temples) {
-    for (const [part, suffix] of dungeonParts) {
-      if (key === `${templePrefixes[temple]}_${suffix}`) return { kind: 'dungeon', temple, part };
-    }
+const emptyDungeon: DungeonItems = {
+  smallKeys: 0,
+  bossKey: false,
+  map: false,
+  compass: false,
+  strayFairies: 0
+};
+
+/** An inventory with nothing in it, for a source that can't read what's held. */
+export const emptyInventory: Inventory = {
+  items: [],
+  masks: [],
+  bottles: [],
+  tradeItems: [],
+  songs: [],
+  lullabyIntro: false,
+  bossRemains: [],
+  bombersNotebook: false,
+  sword: null,
+  shield: null,
+  quiver: 0,
+  bombBag: 0,
+  wallet: 0,
+  magic: 0,
+  doubleDefense: false,
+  maxHearts: 0,
+  heartPieces: 0,
+  swampTokens: 0,
+  oceanTokens: 0,
+  dungeons: {
+    Woodfall: emptyDungeon,
+    Snowhead: emptyDungeon,
+    GreatBay: emptyDungeon,
+    StoneTower: emptyDungeon
   }
-
-  return undefined;
 };
 
 /** An item found, and where. */
-export type FoundItem = { readonly key: ItemKey; readonly source: ItemSource };
+export type FoundItem = { readonly name: ItemName; readonly source: ItemSource };
 
 /**
  * Works out what the inventory panel shows: everything found, plus everything held now. Found
  * items keep showing after they're traded away or used up, and held ones cover what no check
- * gives, like a bomb bag bought in its usual shop.
+ * gives, like a bomb bag bought in its usual shop. Counts like hearts and stray fairies show
+ * whichever is more.
  *
  * @param held - What the save holds now.
  * @param found - The items found at collected checks and the starting items.
+ * @param baseHearts - Whole hearts granted before any heart checks (0 when the save reports
+ *   starting hearts, 1 for recomp where hearts past the first are starting checks).
  * @returns The inventory to show, the bottle contents found in the order the checks come, and where
  *   each part of it was found.
  */
-export const addFoundItems = (held: Inventory, found: ReadonlyArray<FoundItem>) => {
+export const addFoundItems = (held: Inventory, found: ReadonlyArray<FoundItem>, baseHearts = 0) => {
   const sources: Partial<Record<SourceId, ItemSource[]>> = {};
   const addSource = (id: SourceId, source: ItemSource) => {
     sources[id] = [...(sources[id] ?? []), source];
   };
 
   const items = new Set(held.items);
-  const masks = new Set(held.masks);
+  const masksFound = new Set(held.masks);
   const tradeItems = new Set(held.tradeItems);
-  const songs = new Set(held.songs);
+  const songsFound = new Set(held.songs);
   const bossRemains = new Set(held.bossRemains);
   // Only what checks gave: what's in the bottles now is the game's to show.
   const bottleContents = new Set<InventoryItem>();
-  let { bombersNotebook, lullabyIntro } = held;
+  const bottlesFound: InventoryItem[] = [];
+  let { bombersNotebook, lullabyIntro, doubleDefense } = held;
   let lullabyParts = 0;
+  let heartContainers = 0;
+  let heartPieces = 0;
+  const tokens = { swamp: 0, ocean: 0 };
 
   // Levels held now, then raised by what's found.
   const levels: Record<Upgrade, number> = {
@@ -227,15 +292,17 @@ export const addFoundItems = (held: Inventory, found: ReadonlyArray<FoundItem>) 
   };
 
   const dungeons: Record<Temple, DungeonItems> = { ...held.dungeons };
-  const smallKeysFound: Record<Temple, number> = {
+  const countPerTemple = (): Record<Temple, number> => ({
     Woodfall: 0,
     Snowhead: 0,
     GreatBay: 0,
     StoneTower: 0
-  };
+  });
+  const smallKeysFound = countPerTemple();
+  const strayFairiesFound = countPerTemple();
 
-  for (const { key, source } of found) {
-    const find = findOf(key);
+  for (const { name, source } of found) {
+    const find = finds[name];
     if (!find) continue;
 
     switch (find.kind) {
@@ -244,7 +311,7 @@ export const addFoundItems = (held: Inventory, found: ReadonlyArray<FoundItem>) 
         addSource(find.item, source);
         break;
       case 'mask':
-        masks.add(find.item);
+        masksFound.add(find.item);
         addSource(find.item, source);
         break;
       case 'trade':
@@ -252,11 +319,15 @@ export const addFoundItems = (held: Inventory, found: ReadonlyArray<FoundItem>) 
         addSource(find.item, source);
         break;
       case 'song':
-        songs.add(find.song);
+        songsFound.add(find.song);
         addSource(find.song, source);
         break;
       case 'lullaby':
         lullabyParts += 1;
+        addSource('GoronLullaby', source);
+        break;
+      case 'lullabyIntro':
+        lullabyIntro = true;
         addSource('GoronLullaby', source);
         break;
       case 'remains':
@@ -266,6 +337,13 @@ export const addFoundItems = (held: Inventory, found: ReadonlyArray<FoundItem>) 
       case 'notebook':
         bombersNotebook = true;
         addSource('BombersNotebook', source);
+        break;
+      case 'bottle':
+        bottlesFound.push(find.item);
+        if (find.item !== 'Bottle') {
+          bottleContents.add(find.item);
+          addSource(find.item, source);
+        }
         break;
       case 'bottleContents':
         bottleContents.add(find.item);
@@ -283,20 +361,36 @@ export const addFoundItems = (held: Inventory, found: ReadonlyArray<FoundItem>) 
         addSource(`${find.temple}.${find.part}`, source);
         break;
       }
+      case 'strayFairy':
+        strayFairiesFound[find.temple] += 1;
+        break;
+      case 'heartContainer':
+        heartContainers += 1;
+        break;
+      case 'heartPiece':
+        heartPieces += 1;
+        break;
+      case 'doubleDefense':
+        doubleDefense = true;
+        break;
+      case 'token':
+        tokens[find.area] += 1;
+        break;
     }
   }
 
   // The progressive Lullaby gives the intro first, then the full song.
   if (lullabyParts >= 1) lullabyIntro = true;
-  if (lullabyParts >= 2) songs.add('GoronLullaby');
+  if (lullabyParts >= 2) songsFound.add('GoronLullaby');
 
   // Keys show how many were found, or how many are held if that's more, like keys left in
-  // their usual chests on a seed that doesn't shuffle them.
+  // their usual chests on a seed that doesn't shuffle them. Stray fairies the same.
   for (const temple of temples) {
     const dungeon = dungeons[temple];
     dungeons[temple] = {
       ...dungeon,
-      smallKeys: Math.max(dungeon.smallKeys, smallKeysFound[temple])
+      smallKeys: Math.max(dungeon.smallKeys, smallKeysFound[temple]),
+      strayFairies: Math.max(dungeon.strayFairies, strayFairiesFound[temple])
     };
   }
 
@@ -308,12 +402,20 @@ export const addFoundItems = (held: Inventory, found: ReadonlyArray<FoundItem>) 
   if (level('quiver') > 0) items.add('Arrow');
   if (level('bombBag') > 0) items.add('Bomb');
 
+  // Hearts in quarters, so pieces carry into whole hearts.
+  const heartQuarters = Math.max(
+    held.maxHearts * 4 + held.heartPieces,
+    (baseHearts + heartContainers) * 4 + heartPieces
+  );
+
   const inventory: Inventory = {
     ...held,
     items: [...items],
-    masks: [...masks],
+    masks: [...masksFound],
+    // Bottles held, then any more found, like one that's been stolen.
+    bottles: [...held.bottles, ...bottlesFound.slice(held.bottles.length)],
     tradeItems: [...tradeItems],
-    songs: [...songs],
+    songs: [...songsFound],
     lullabyIntro,
     bossRemains: [...bossRemains],
     bombersNotebook,
@@ -323,6 +425,11 @@ export const addFoundItems = (held: Inventory, found: ReadonlyArray<FoundItem>) 
     bombBag: level('bombBag'),
     wallet: level('wallet'),
     magic: level('magic'),
+    doubleDefense,
+    maxHearts: Math.floor(heartQuarters / 4),
+    heartPieces: heartQuarters % 4,
+    swampTokens: Math.max(held.swampTokens, tokens.swamp),
+    oceanTokens: Math.max(held.oceanTokens, tokens.ocean),
     dungeons
   };
 

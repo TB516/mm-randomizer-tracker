@@ -56,16 +56,24 @@
         <i aria-hidden="true"></i>
       {/if}
 
-      <span class="name">
-        {check.name}
-        {#if shown}<NeededItems needs={shown} />{/if}
-      </span>
+      <div class="row">
+        <span class="name">
+          {check.name}
+          {#if shown}<NeededItems needs={shown} />{/if}
+        </span>
 
-      <!-- A done check shows what it gave. Bookmarked checks show their place in the route, and the
-           rest show the bookmark on hover. -->
-      {#if status === 'done'}
-        {#if check.item}<span class="got"><ItemIcon {...check.item} /></span>{/if}
-      {:else}
+        <!-- A done check shows what it gave. -->
+        {#if status === 'done' && check.item}
+          <span class="got">
+            <ItemIcon key={check.item.key} name={check.item.name} />
+            {#if check.item.forPlayer}<span class="for-player">for {check.item.forPlayer}</span
+              >{/if}
+          </span>
+        {/if}
+      </div>
+
+      <!-- Bookmarked checks show their place in the route, and the rest show the bookmark on hover. -->
+      {#if status !== 'done'}
         <button
           class="mark"
           class:on={number}
@@ -138,9 +146,22 @@
     stroke-linejoin: round;
   }
 
-  .name {
+  /* Lets long item/player labels drop onto a second line aligned under the name instead of crushing
+     it in narrow 2-column zones, while compact icons stay on the right of the row. */
+  .row {
     flex: 1;
     min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 8px;
+    row-gap: 2px;
+  }
+
+  .name {
+    flex: 1 1 130px;
+    min-width: 0;
+    overflow-wrap: break-word;
   }
 
   .name > :global(.needs) {
@@ -208,9 +229,22 @@
   }
 
   .got {
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
     align-self: center;
     display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 5px;
+    row-gap: 1px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  .for-player {
+    color: var(--dim);
+    font-size: 11.5px;
   }
 
   /* A gap between the last check left and the first one done. */

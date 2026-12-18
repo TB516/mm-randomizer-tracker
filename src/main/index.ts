@@ -1,19 +1,23 @@
 import { electronApp, optimizer } from '@electron-toolkit/utils';
 import { Layer, ManagedRuntime } from 'effect';
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, Menu } from 'electron';
 
-import { GameConnection } from './game/connection';
 import { setupIpc } from './ipc';
-import { CurrentSeed } from './seed/current-seed';
-import { Tracker } from './tracker';
+import { MultiworldPasswords } from './recomp/multiworld/passwords';
+import { Session } from './session';
+import { Settings } from './settings';
 import { createWindow } from './window';
 
 const runtime = ManagedRuntime.make(
-  Layer.mergeAll(Tracker.layer, CurrentSeed.layer, GameConnection.layer)
+  Session.layer.pipe(Layer.provide(MultiworldPasswords.layer), Layer.provideMerge(Settings.layer))
 );
 
 app.whenReady().then(() => {
   electronApp.setAppUserModelId('io.github.tb516.mm3d_randomizer_tracker');
+
+  // Drop the default File/Edit/View bar on Linux and Windows so Alt or WM shortcuts never reveal
+  // it. macOS keeps its menu for standard system shortcuts like Copy and Quit.
+  if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
 
   // F12 toggles DevTools in development; reload shortcuts are disabled in production.
   app.on('browser-window-created', (_event, window) =>
@@ -33,5 +37,5 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
 
-// Stops tracking and closes the RPC socket.
+// Closes the open session, which stops tracking and closes the RPC socket.
 app.on('will-quit', () => void runtime.dispose());

@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { itemIcon } from '../lib/item-icons';
+  import type { ItemName } from '../../../shared/items';
+  import { itemIcon } from '../lib/inventory-tiles';
 
-  let { key, name }: { key: string | null; name: string } = $props();
+  let { key, name }: { key: ItemName | null; name: string } = $props();
 
   const icon = $derived(key === null ? undefined : itemIcon(key));
 </script>

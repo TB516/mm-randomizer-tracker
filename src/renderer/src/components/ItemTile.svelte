@@ -20,9 +20,14 @@
     const places = where.checks.map((check) => `${check.name}, ${zoneById(check.zone).name}`);
     const more = places.length - namedChecks;
     const named = places.slice(0, namedChecks).join('; ') + (more > 0 ? `; and ${more} more` : '');
+    const senders = [...new Set(where.players)].join(', ');
 
     // Click to open where it was found. A tile found in several places opens the first.
+    if (places.length > 0 && senders) {
+      return `${tile.name}: found at ${named}; sent by ${senders}. Click to show it`;
+    }
     if (places.length > 0) return `${tile.name}: found at ${named}. Click to show it`;
+    if (senders) return `${tile.name}: sent by ${senders}`;
     if (where.starting) return `${tile.name}: a starting item`;
     return `${tile.name}: in your inventory`;
   });
