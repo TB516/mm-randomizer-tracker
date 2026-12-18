@@ -4,6 +4,7 @@ export const channels = {
   watchRecentSessions: 'watch-recent-sessions',
   chooseSeed: 'choose-seed',
   openSession: 'open-session',
+  forgetSession: 'forget-session',
   connectMultiworld: 'connect-multiworld',
   restartTracking: 'restart-tracking',
   findChecksNeeds: 'find-checks-needs'

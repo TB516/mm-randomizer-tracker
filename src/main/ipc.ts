@@ -138,10 +138,12 @@ const sendOverPort = <A>(
   port.start();
 };
 
+const MultiworldRoomRequest = Schema.Struct({ address: Schema.String, slot: Schema.String });
+
 const MultiworldConnectRequest = Schema.Struct({
-  address: Schema.String,
-  slot: Schema.String,
-  password: Schema.String
+  ...MultiworldRoomRequest.fields,
+  password: Schema.String,
+  replaces: Schema.optionalKey(MultiworldRoomRequest)
 }) satisfies Schema.Codec<MultiworldConnect>;
 
 const decodeSeedKind = Schema.decodeUnknownOption(Schema.Literals(seedSessionKinds));
@@ -150,9 +152,10 @@ const decodeMultiworldConnect = Schema.decodeUnknownOption(MultiworldConnectRequ
 
 /**
  * Opens a multiworld session, keeping any saved room password when the form's password is left
- * blank and saving a newly typed password only once connecting succeeds.
+ * blank and saving a newly typed password only once connecting succeeds. After editing a saved
+ * room, the new one takes its place once connecting succeeds.
  *
- * @param request - The server address, slot name, and optional password.
+ * @param request - The server address, slot name, optional password, and the room it replaces.
  */
 const connectMultiworld = Effect.fn('connectMultiworld')(function* (request: MultiworldConnect) {
   const address = request.address.trim();
@@ -160,7 +163,13 @@ const connectMultiworld = Effect.fn('connectMultiworld')(function* (request: Mul
   if (!address || !slot) return;
 
   const session = yield* Session;
-  yield* session.open({ kind: 'recomp-multiworld', address, slot }, request.password || undefined);
+  yield* session.open(
+    { kind: 'recomp-multiworld', address, slot },
+    {
+      ...(request.password ? { password: request.password } : {}),
+      ...(request.replaces ? { replaces: request.replaces } : {})
+    }
+  );
 });
 
 /**
@@ -197,6 +206,13 @@ export const setupIpc = (runtime: ManagedRuntime.ManagedRuntime<AppServices, nev
     Option.match(decodeSession(choice), {
       onNone: () => undefined,
       onSome: (choice) => runtime.runPromise(Session.use((session) => session.open(choice)))
+    })
+  );
+
+  ipcMain.handle(channels.forgetSession, (_event, choice: unknown) =>
+    Option.match(decodeSession(choice), {
+      onNone: () => undefined,
+      onSome: (choice) => runtime.runPromise(Session.use((session) => session.forget(choice)))
     })
   );
 

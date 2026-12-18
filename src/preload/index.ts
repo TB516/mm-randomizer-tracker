@@ -65,9 +65,18 @@ const api = {
     ipcRenderer.invoke(channels.openSession, choice),
 
   /**
+   * Drops a session from the recent sessions, along with a multiworld room's saved password.
+   *
+   * @param choice - The session.
+   */
+  forgetSession: (choice: SessionChoice): Promise<void> =>
+    ipcRenderer.invoke(channels.forgetSession, choice),
+
+  /**
    * Connects to an Archipelago multiworld room, remembering any non-empty password securely.
    *
-   * @param options - The server address, slot name, and optional password.
+   * @param options - The server address, slot name, optional password, and the saved room it
+   *   replaces after editing.
    */
   connectMultiworld: (options: MultiworldConnect): Promise<void> =>
     ipcRenderer.invoke(channels.connectMultiworld, options),

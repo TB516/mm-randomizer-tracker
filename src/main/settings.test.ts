@@ -37,7 +37,7 @@ const withSettings = <A>(
 ) => Settings.use(use).pipe(Effect.provide(Settings.layerAt(directory)), Effect.runPromise);
 
 describe('settings', () => {
-  it('keeps up to eight recent sessions of each kind, newest first, and the last one', async () => {
+  it('keeps up to eight recent sessions of each kind, newest first, and the last one, minus forgotten ones', async () => {
     folder = mkdtempSync(join(tmpdir(), 'settings-'));
 
     await withSettings(folder, (settings) =>
@@ -59,6 +59,9 @@ describe('settings', () => {
           solo('9')
         ],
         (session) => settings.rememberSession(session)
+      ).pipe(
+        Effect.andThen(settings.forgetSession(multiworld('ap.gg:1001', 'Zelda'))),
+        Effect.andThen(settings.forgetSession(solo('9')))
       )
     );
 
@@ -71,19 +74,11 @@ describe('settings', () => {
     );
     expect(recent).toEqual({
       mm3d: [mm3d],
-      'recomp-solo': [
-        solo('9'),
-        solo('1'),
-        solo('8'),
-        solo('7'),
-        solo('6'),
-        solo('5'),
-        solo('4'),
-        solo('3')
-      ],
-      'recomp-multiworld': [multiworld('ap.gg:1001', 'Link'), multiworld('ap.gg:1001', 'Zelda')]
+      'recomp-solo': [solo('1'), solo('8'), solo('7'), solo('6'), solo('5'), solo('4'), solo('3')],
+      'recomp-multiworld': [multiworld('ap.gg:1001', 'Link')]
     });
-    expect(last).toEqual(solo('9'));
+    // Forgetting the last session keeps it from opening on the next launch.
+    expect(last).toBeUndefined();
   });
 
   it('remembers the folder each kind of picker chose from', async () => {

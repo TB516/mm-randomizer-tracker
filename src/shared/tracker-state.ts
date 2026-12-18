@@ -100,11 +100,14 @@ export type SessionChoice =
   | { readonly kind: 'recomp-solo'; readonly path: string }
   | { readonly kind: 'recomp-multiworld'; readonly address: string; readonly slot: string };
 
+/** A saved Archipelago multiworld room: its server and the player's slot. */
+export type MultiworldRoom = { readonly address: string; readonly slot: string };
+
 /** Credentials for connecting to an Archipelago multiworld room. */
-export type MultiworldConnect = {
-  readonly address: string;
-  readonly slot: string;
+export type MultiworldConnect = MultiworldRoom & {
   readonly password: string;
+  /** The saved room this one replaces, after editing it. */
+  readonly replaces?: MultiworldRoom;
 };
 
 /** The sessions opened most recently of each kind, newest first. */

@@ -1,5 +1,6 @@
 <script lang="ts">
   import type {
+    MultiworldRoom,
     RecentSessions,
     SeedSessionKind,
     SessionChoice,
@@ -43,6 +44,8 @@
   let slot = $state('');
   let password = $state('');
   let formError = $state<string | null>(null);
+  /** The saved room being edited, which the new one replaces once it connects. */
+  let editing = $state<MultiworldRoom | null>(null);
 
   /** One banner per way to track a game. */
   type Banner = {
@@ -109,12 +112,28 @@
       address = active.address;
       slot = active.slot;
     }
+    editing = null;
+    formError = null;
+    connecting = true;
+  };
+
+  /**
+   * Opens the connect form on a saved room, such as to fix its port after the room restarts.
+   *
+   * @param room - The saved room.
+   */
+  const editRoom = (room: MultiworldRoom) => {
+    address = room.address;
+    slot = room.slot;
+    password = '';
+    editing = { address: room.address, slot: room.slot };
     formError = null;
     connecting = true;
   };
 
   const closeConnectForm = () => {
     connecting = false;
+    editing = null;
     formError = null;
   };
 
@@ -142,9 +161,11 @@
       await window.api.connectMultiworld({
         address: trimmedAddress,
         slot: trimmedSlot,
-        password
+        password,
+        ...(editing ? { replaces: editing } : {})
       });
       password = '';
+      editing = null;
       connecting = false;
       onopened();
     } finally {
@@ -226,7 +247,7 @@
                     <span>Password</span>
                     <input
                       type="password"
-                      placeholder="Optional"
+                      placeholder={editing ? 'Keep saved' : 'Optional'}
                       autocomplete="off"
                       disabled={submitting}
                       bind:value={password}
@@ -283,19 +304,47 @@
             {#each recent[banner.kind] as session (sessionKey(session))}
               {@const isActive = sameSession(session, active)}
               {@const full = sessionTitle(session)}
-              <button
-                class="recent-item"
-                class:active={isActive}
-                aria-current={isActive ? 'true' : undefined}
-                title={isActive ? `${full}\nOpen now` : full}
-                onclick={() => resume(session)}
-              >
-                <span class="recent-name">{sessionLabel(session)}</span>
-                <span class="recent-tail" aria-hidden="true">
-                  {#if isActive}<span class="dot"></span>{/if}
-                  <svg class="chevron" viewBox="0 0 16 16"><path d="M6 3.5 10.5 8 6 12.5" /></svg>
+              <!-- The whole row opens the session, under its edit and remove buttons, which show on
+                   hover beside the chevron without moving it. -->
+              <div class="recent-item" class:active={isActive}>
+                <button
+                  class="recent-open"
+                  aria-current={isActive ? 'true' : undefined}
+                  aria-label={full}
+                  title={isActive ? `${full}\nOpen now` : full}
+                  onclick={() => resume(session)}
+                ></button>
+                <span class="recent-name" aria-hidden="true">{sessionLabel(session)}</span>
+                {#if isActive}<span class="dot" aria-hidden="true"></span>{/if}
+
+                <span class="recent-actions">
+                  {#if session.kind === 'recomp-multiworld'}
+                    <button
+                      class="recent-action"
+                      title="Edit room"
+                      aria-label="Edit {full}"
+                      onclick={() => editRoom(session)}
+                    >
+                      <svg viewBox="0 0 16 16" aria-hidden="true"
+                        ><path d="M10.5 3 13 5.5 6 12.5 3 13 3.5 10Z" /></svg
+                      >
+                    </button>
+                  {/if}
+                  <button
+                    class="recent-action"
+                    title="Remove from recent"
+                    aria-label="Remove {full} from recent"
+                    onclick={() => window.api.forgetSession(session)}
+                  >
+                    <svg viewBox="0 0 16 16" aria-hidden="true"
+                      ><path d="M4.5 4.5 11.5 11.5M11.5 4.5 4.5 11.5" /></svg
+                    >
+                  </button>
                 </span>
-              </button>
+                <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"
+                  ><path d="M6 3.5 10.5 8 6 12.5" /></svg
+                >
+              </div>
             {:else}
               <p class="recent-empty">{banner.emptyRecent}</p>
             {/each}
@@ -671,22 +720,30 @@
     overflow-y: auto;
   }
 
-  /* Each row is a button to reopen that session, so it looks like one even without hovering. */
+  /* Each row reopens that session, so it looks like a button even without hovering. */
   .recent-item {
+    position: relative;
     flex: none;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 10px;
+    gap: 8px;
     width: 100%;
-    padding: 9px 10px 9px 12px;
+    padding: 0 10px 0 12px;
     border: 1px solid var(--line);
     border-radius: 8px;
     background: var(--surface);
-    text-align: left;
   }
 
-  .recent-item:hover {
+  .recent-open {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    border-radius: inherit;
+    background: none;
+  }
+
+  .recent-item:hover,
+  .recent-item:focus-within {
     border-color: var(--moon);
     background: var(--surface-raised);
   }
@@ -702,7 +759,10 @@
   }
 
   .recent-name {
+    flex: 1;
     min-width: 0;
+    padding: 9px 0;
+    pointer-events: none;
     overflow: hidden;
     font-size: 13.5px;
     font-weight: 500;
@@ -710,14 +770,52 @@
     text-overflow: ellipsis;
   }
 
-  .recent-tail {
+  /* Always taking their space, so showing them never moves the name or chevron. */
+  .recent-actions {
+    position: relative;
     flex: none;
     display: flex;
-    align-items: center;
-    gap: 8px;
+    gap: 2px;
+    opacity: 0;
+  }
+
+  .recent-item:hover .recent-actions,
+  .recent-item:focus-within .recent-actions {
+    opacity: 1;
+  }
+
+  .recent-action {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+  }
+
+  .recent-action svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: var(--dim);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .recent-action:hover {
+    background: var(--well);
+  }
+
+  .recent-action:hover svg {
+    stroke: var(--ink);
   }
 
   .dot {
+    flex: none;
+    pointer-events: none;
     width: 7px;
     height: 7px;
     border-radius: 50%;
@@ -725,6 +823,8 @@
   }
 
   .chevron {
+    flex: none;
+    pointer-events: none;
     width: 14px;
     height: 14px;
     fill: none;

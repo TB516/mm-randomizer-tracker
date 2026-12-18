@@ -96,6 +96,13 @@ export class Settings extends Context.Service<
     readonly rememberSession: (session: SessionChoice) => Effect.Effect<void>;
 
     /**
+     * Drops a session from the recent sessions, and from opening on the next launch.
+     *
+     * @param session - The session.
+     */
+    readonly forgetSession: (session: SessionChoice) => Effect.Effect<void>;
+
+    /**
      * Finds the folder a kind's file picker last chose from.
      *
      * @param kind - The kind of session.
@@ -166,6 +173,12 @@ export class Settings extends Context.Service<
               ...current,
               session,
               recent: addRecent(current.recent ?? [], session)
+            })),
+          forgetSession: (session) =>
+            save(({ session: last, recent, ...rest }) => ({
+              ...rest,
+              ...(last && !sameSession(last, session) ? { session: last } : {}),
+              recent: (recent ?? []).filter((each) => !sameSession(each, session))
             })),
           folder: (kind) =>
             SubscriptionRef.get(settings).pipe(Effect.map((current) => current.folders?.[kind])),

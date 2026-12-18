@@ -1,6 +1,12 @@
 import { Context, Effect, Exit, Layer, Scope, Semaphore, Stream, SubscriptionRef } from 'effect';
 
-import type { ChecksNeeds, SessionChoice, TrackerState } from '../shared/tracker-state';
+import {
+  type ChecksNeeds,
+  type MultiworldRoom,
+  sameSession,
+  type SessionChoice,
+  type TrackerState
+} from '../shared/tracker-state';
 import { mm3dSession } from './mm3d/session';
 import { MultiworldPasswords } from './recomp/multiworld/passwords';
 import { recompMultiworldSession } from './recomp/multiworld/session';
@@ -29,6 +35,12 @@ const sessionLayer = (choice: SessionChoice, password = '') => {
   }
 };
 
+/** What the connect form adds when opening a multiworld room. */
+type MultiworldConnectOptions = {
+  readonly password?: string;
+  readonly replaces?: MultiworldRoom;
+};
+
 /** The session the tracker follows. Only one is open at a time. */
 export class Session extends Context.Service<
   Session,
@@ -41,10 +53,22 @@ export class Session extends Context.Service<
      * loads. A seed that doesn't load is reported through `changes`, not as a failure.
      *
      * @param choice - The session to open.
-     * @param passwordOverride - Optional password entered in the connect form (saved only after
-     *   connecting succeeds, leaving any existing saved password intact when omitted).
+     * @param connect - For a multiworld room from the connect form: a newly typed password, saved
+     *   only once connecting succeeds (a saved one is used when omitted), and the saved room it
+     *   replaces after editing, whose password carries over and which is forgotten on success.
      */
-    readonly open: (choice: SessionChoice, passwordOverride?: string) => Effect.Effect<void>;
+    readonly open: (
+      choice: SessionChoice,
+      connect?: MultiworldConnectOptions
+    ) => Effect.Effect<void>;
+
+    /**
+     * Forgets a recent session, and a multiworld room's saved password. An open session keeps
+     * running.
+     *
+     * @param choice - The session.
+     */
+    readonly forget: (choice: SessionChoice) => Effect.Effect<void>;
 
     /** Starts the open session's source again, after tracking stopped on an unexpected error. */
     readonly restart: Effect.Effect<void>;
@@ -71,6 +95,13 @@ export class Session extends Context.Service<
       // Opening one session at a time keeps two from both reaching the same emulator.
       const opening = yield* Semaphore.make(1);
 
+      const forget = Effect.fn('Session.forget')(function* (choice: SessionChoice) {
+        yield* settings.forgetSession(choice);
+        if (choice.kind === 'recomp-multiworld') {
+          yield* passwords.set(choice.address, choice.slot, '');
+        }
+      });
+
       const closeCurrent = Effect.gen(function* () {
         const previous = yield* SubscriptionRef.get(current);
         if (previous) yield* Scope.close(previous.scope, Exit.void);
@@ -78,17 +109,17 @@ export class Session extends Context.Service<
 
       /**
        * Remembers a session once its seed loads, since only one that loaded is worth coming back
-       * to. For multiworld sessions with a freshly entered password, persists the password only
-       * after connecting succeeds.
+       * to. For a multiworld room, also saves a newly entered or carried-over password and forgets
+       * the room it replaces.
        *
        * @param choice - The session.
        * @param tracker - Its tracker.
-       * @param passwordOverride - Newly entered multiworld password to save on success.
+       * @param connect - The password to save and the room it replaces.
        */
       const rememberOnceLoaded = (
         choice: SessionChoice,
         tracker: Tracker['Service'],
-        passwordOverride?: string
+        connect: MultiworldConnectOptions
       ) =>
         tracker.changes.pipe(
           Stream.filter(
@@ -100,8 +131,12 @@ export class Session extends Context.Service<
           Stream.take(1),
           Stream.runForEach(() =>
             Effect.gen(function* () {
-              if (choice.kind === 'recomp-multiworld' && passwordOverride) {
-                yield* passwords.set(choice.address, choice.slot, passwordOverride);
+              const { password, replaces } = connect;
+              if (choice.kind === 'recomp-multiworld') {
+                if (replaces && !sameSession(choice, { kind: choice.kind, ...replaces })) {
+                  yield* forget({ kind: choice.kind, ...replaces });
+                }
+                if (password) yield* passwords.set(choice.address, choice.slot, password);
               }
               yield* settings.rememberSession(choice);
             })
@@ -109,21 +144,32 @@ export class Session extends Context.Service<
         );
 
       const open = Effect.fn('Session.open')(
-        function* (choice: SessionChoice, passwordOverride?: string) {
+        function* (choice: SessionChoice, connect: MultiworldConnectOptions = {}) {
           // The page keeps the closed session's last state until the new one replaces it, so it
           // never flashes the no-session screen in between.
           yield* closeCurrent;
 
+          // An edited room keeps the old one's password unless a new one was typed.
+          const { replaces } = connect;
+          const toSave =
+            connect.password ||
+            (replaces && (yield* passwords.get(replaces.address, replaces.slot)));
           const password =
             choice.kind === 'recomp-multiworld'
-              ? passwordOverride || (yield* passwords.get(choice.address, choice.slot)) || ''
+              ? toSave || (yield* passwords.get(choice.address, choice.slot)) || ''
               : '';
 
           const scope = yield* Scope.make();
           yield* Effect.gen(function* () {
             const context = yield* Layer.buildWithScope(sessionLayer(choice, password), scope);
             const tracker = Context.get(context, Tracker);
-            yield* Effect.forkIn(rememberOnceLoaded(choice, tracker, passwordOverride), scope);
+            yield* Effect.forkIn(
+              rememberOnceLoaded(choice, tracker, {
+                ...connect,
+                ...(toSave ? { password: toSave } : {})
+              }),
+              scope
+            );
 
             yield* SubscriptionRef.set(current, { scope, tracker });
           }).pipe(
@@ -159,6 +205,7 @@ export class Session extends Context.Service<
           Stream.switchMap((session) => (session ? session.tracker.changes : Stream.make(null)))
         ),
         open,
+        forget,
         restart,
         findNeeds
       });
