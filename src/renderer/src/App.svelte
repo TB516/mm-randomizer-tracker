@@ -55,8 +55,10 @@
     lit = null;
   });
   // Routes are per seed, not per session, since a new seed can replace the old one at its path.
+  // MM3D's path is where v1.0.0 saved its route.
   const seedId = $derived(tracker?.seedId ?? null);
-  $effect(() => route.open(seedId));
+  const mm3dPath = $derived(tracker?.session.kind === 'mm3d' ? tracker.session.path : undefined);
+  $effect(() => route.open(seedId, mm3dPath));
 
   const groups = $derived(groupByZone(tracker?.checks ?? []));
   const selectedGroup = $derived(groups.find((group) => group.zone.id === selected));
