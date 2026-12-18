@@ -126,7 +126,9 @@ export class Session extends Context.Service<
             ({ status }) =>
               status.status !== 'loading' &&
               status.status !== 'connecting' &&
-              status.status !== 'error'
+              status.status !== 'error' &&
+              // A crash before loading is no more worth coming back to than an error.
+              status.status !== 'failed'
           ),
           Stream.take(1),
           Stream.runForEach(() =>
