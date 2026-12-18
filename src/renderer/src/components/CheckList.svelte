@@ -46,11 +46,16 @@
   let open = $state(false);
   const zone = $derived(checks[0]?.zone);
 
-  // Starts collapsed in each zone, unless an inventory tile points at a done check here.
+  // Starts collapsed in each zone, unless every check there is done.
   $effect(() => {
     void zone;
+    open = untrack(() => done.length > 0 && done.length === checks.length);
+  });
+
+  // Opens when an inventory tile points at a done check here, so it can scroll into view.
+  $effect(() => {
     const id = lit?.id;
-    open = id !== undefined && untrack(() => done.some((check) => check.id === id));
+    if (id !== undefined && untrack(() => done.some((check) => check.id === id))) open = true;
   });
 </script>
 
