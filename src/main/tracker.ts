@@ -56,7 +56,11 @@ export class Tracker extends Context.Service<
  * @param game - The game the seed is for.
  * @returns The tracker. Its background work stops when the scope closes.
  */
-export const makeTracker = <Seed>(session: SessionChoice, source: Source<Seed>, game: Game<Seed>) =>
+export const makeTracker = <Seed extends { readonly id: string }>(
+  session: SessionChoice,
+  source: Source<Seed>,
+  game: Game<Seed>
+) =>
   Effect.gen(function* () {
     /**
      * Combines what the source read and what the game works out from it into what the page shows.
@@ -67,6 +71,7 @@ export const makeTracker = <Seed>(session: SessionChoice, source: Source<Seed>, 
     const toTrackerState = ({ status, seed, progress }: SourceState<Seed>): TrackerState => {
       const empty = {
         session,
+        seedId: seed?.id ?? null,
         status,
         checks: [],
         inventory: null,

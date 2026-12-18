@@ -394,7 +394,9 @@ export const addFoundItems = (held: Inventory, found: ReadonlyArray<FoundItem>, 
     };
   }
 
-  const level = (upgrade: Upgrade) => Math.max(levels[upgrade], progressive[upgrade]);
+  // Capped at the top level, since a seed can hold more progressive copies than there are levels.
+  const level = (upgrade: Upgrade) =>
+    Math.min(Math.max(levels[upgrade], progressive[upgrade]), maxLevels[upgrade]);
 
   // The bow and bombs show on the item screen once there's a quiver or bomb bag.
   if (level('quiver') > 0) items.add('Arrow');
@@ -433,6 +435,16 @@ export const addFoundItems = (held: Inventory, found: ReadonlyArray<FoundItem>, 
 
   const foundAt: ItemSources = sources;
   return { inventory, bottleContents: [...bottleContents], sources: foundAt };
+};
+
+/** Each upgrade's top level. */
+const maxLevels: Record<Upgrade, number> = {
+  sword: swords.length,
+  shield: shields.length,
+  quiver: 3,
+  bombBag: 3,
+  wallet: 2,
+  magic: 2
 };
 
 /**

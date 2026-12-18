@@ -7,6 +7,7 @@ import { makeTracker, type Tracker } from '../tracker';
 import { RecompGame, type RecompSeed } from './game';
 
 const seed: RecompSeed = {
+  id: 'test',
   locations: [
     { id: 101, name: "Link's Inventory (Kokiri Sword)", item: 'Progressive Sword' },
     { id: 102, name: "Link's Inventory (Heart Item #1)", item: 'Heart Container' },
@@ -103,6 +104,7 @@ describe('recomp game', () => {
 
   it('tracks multiworld received items, scouted checks, Tingle copies, and pool-based needs', async () => {
     const multiworldSeed: RecompSeed = {
+      id: 'test',
       locations: [
         { id: 101, name: 'Tingle Clock Town Map Purchase', item: null },
         { id: 104, name: 'North Clock Town Tree HP', item: null },
@@ -207,6 +209,7 @@ describe('recomp game', () => {
 
   it('evaluates per-spot logic and needs for each Tingle map copy', async () => {
     const tingleSeed: RecompSeed = {
+      id: 'test',
       locations: [
         { id: 202, name: 'Tingle Stone Tower Map Purchase', item: 'Blue Rupee' },
         { id: 204, name: 'Clock Town Postbox', item: 'Garo Mask' },
@@ -252,6 +255,7 @@ describe('recomp game', () => {
 
   it('marks both Tingle copies collected and counts the item once in solo inventory and logic', async () => {
     const tingleSoloSeed: RecompSeed = {
+      id: 'test',
       locations: [
         { id: 301, name: 'Tingle Clock Town Map Purchase', item: 'Progressive Wallet' },
         { id: 302, name: 'Tingle Woodfall Map Purchase', item: 'Heart Container' },

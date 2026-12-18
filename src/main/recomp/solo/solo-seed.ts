@@ -53,7 +53,7 @@ export type SoloLocation = {
 /** What the tracker needs from a solo seed. Holds every item's location, so stays in main. */
 export type SoloSeed = {
   /** Archipelago's name for the generated seed. */
-  readonly name: string;
+  readonly id: string;
   readonly locations: ReadonlyArray<SoloLocation>;
   readonly startingItems: ReadonlyArray<string>;
   /** The settings logic reads, from the slot data. */
@@ -138,7 +138,7 @@ export const loadSoloSeed = Effect.fn('loadSoloSeed')(function* (path: string) {
   const startingItems = yield* Effect.forEach(multidata.precollected_items['1'], itemName);
 
   return {
-    name: multidata.seed_name,
+    id: multidata.seed_name,
     locations,
     startingItems,
     settings: multidata.slot_data['1']

@@ -47,12 +47,16 @@
   $effect(() => {
     if (selected !== tracker?.checks[lit ?? -1]?.zone) lit = null;
   });
+  // Another session starts with no zone picked.
   const activeSessionKey = $derived(tracker ? sessionKey(tracker.session) : null);
   $effect(() => {
-    route.open(activeSessionKey);
+    void activeSessionKey;
     selected = null;
     lit = null;
   });
+  // Routes are per seed, not per session, since a new seed can replace the old one at its path.
+  const seedId = $derived(tracker?.seedId ?? null);
+  $effect(() => route.open(seedId));
 
   const groups = $derived(groupByZone(tracker?.checks ?? []));
   const selectedGroup = $derived(groups.find((group) => group.zone.id === selected));

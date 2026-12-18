@@ -49,10 +49,11 @@ export class Route {
   /**
    * Switches to a seed's route.
    *
-   * @param seedPath - The open session's seed path, or null with no session.
+   * @param seedId - The loaded seed's `id`, or null for no seed. Not its path, since a new seed
+   *   usually replaces the old one at the same path.
    */
-  open(seedPath: string | null) {
-    this.#key = seedPath && `route:${seedPath}`;
+  open(seedId: string | null) {
+    this.#key = seedId && `route:${seedId}`;
     this.#ids = this.#key ? readSaved(this.#key) : [];
   }
 

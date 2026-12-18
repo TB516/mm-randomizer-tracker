@@ -15,6 +15,8 @@ import { displayNameOf, placeInZones, type ZonePlacement } from './zones';
 
 /** What the recomp game needs from a seed, whichever source read it. */
 export type RecompSeed = {
+  /** Tells seeds apart: the Archipelago seed name, and the slot in multiworld. */
+  readonly id: string;
   readonly locations: ReadonlyArray<{
     /** Archipelago's ID for the location, which checked locations use. */
     readonly id: number;

@@ -51,6 +51,7 @@ export type ArchipelagoClient = {
   ) => Promise<Record<string, unknown>>;
   readonly scout: (locations: number[], createHint?: 0 | 1 | 2) => Promise<ArchipelagoItem[]>;
   readonly room: {
+    readonly seedName: string;
     readonly allLocations: number[];
     readonly checkedLocations: number[];
     readonly on: (event: 'locationsChecked', listener: (locations: number[]) => void) => unknown;
@@ -191,7 +192,12 @@ const buildSeed = (client: ArchipelagoClient, settings: LogicSettings): RecompSe
       return orderA - orderB || a.id - b.id;
     });
 
-  return { locations, startingItems: [], settings };
+  return {
+    id: `${client.room.seedName}:${client.players.self.slot}`,
+    locations,
+    startingItems: [],
+    settings
+  };
 };
 
 /**

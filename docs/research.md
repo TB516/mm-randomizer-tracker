@@ -105,12 +105,16 @@ and reading Azahar's process memory directly from Linux.
 ## Seed data in `code.ips`
 
 - Apply IPS records in file order (records overlap; sorting them corrupts strings).
-- `SpoilerData`: find the string table `S` by searching for `Song of Time\0Deku Mask\0`. Base is
-  `S - 1024 - 512*12 - 204`. Header: u8 sphere count, u16 location count at +2 (301 for this seed),
+- `SpoilerData`: at the fixed address `0x7bd904` in the patched image (`GSPOILERDATA_ADDR` in the
+  generator's `patch.cpp`), 23914 bytes ending in the version string `v1.5.1\0` at +23900. Don't
+  search for its first names: they change with the seed's settings, since the generator leaves out
+  locations that aren't shuffled or are excluded. Header: u8 sphere count, u16 location count at +2 (301 for this seed),
   50 sphere entries of 4 bytes, then `SpoilerItemLocation[512]` at base+204.
 - `SpoilerItemLocation` (12 bytes): u16 location string offset, u16 item string offset, then u8
   CollectionCheckType, scene, flag, group, CollectType, RevealType, OverrideType, Collected.
-- After the locations: `u16 SphereItemLocations[512]`, then `char StringData[16384]`.
+- After the locations: `u16 SphereItemLocations[512]`, then `char StringData[16384]`. Location
+  names are cut to 51 characters (`%.51s`), which only shortens
+  `Great Bay Temple SF Water Control Room Underwater Bubble`.
 - The spheres are the generator's playthrough order, filled only with in-game spoilers on.
 - The table also names the item at each check. The tracker never shows the item at a check that
   isn't collected yet (spoilers).

@@ -80,6 +80,7 @@ const makeFakeClient = (config: {
       });
     },
     room: {
+      seedName: 'test',
       allLocations: config.allLocations ?? [105, 104, 101],
       get checkedLocations() {
         return checkedLocations;

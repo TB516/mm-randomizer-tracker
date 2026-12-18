@@ -164,6 +164,11 @@ export type SourceStatus =
  */
 export type TrackerState = {
   readonly session: SessionChoice;
+  /**
+   * Tells seeds apart even when a new one replaces the old at the same path or room address. Null
+   * until the seed loads.
+   */
+  readonly seedId: string | null;
   readonly status: SourceStatus;
   /** The seed's checks. Empty until the seed loads, and all uncollected until tracking. */
   readonly checks: ReadonlyArray<CheckState>;
