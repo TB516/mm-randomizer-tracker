@@ -13,7 +13,7 @@
       <p>Tracks the Majora's Mask 3D Randomizer straight from the Azahar emulator, and MMRecompRando solo seeds and Archipelago multiworld rooms, so checks are marked the moment you get them.</p>
     </description>
     <launchable type="desktop-id">io.github.tb516.mm_randomizer_tracker.desktop</launchable>
-    <url type="homepage">https://github.com/TB516/mm3d-randomizer-tracker</url>
+    <url type="homepage">https://github.com/TB516/mm-randomizer-tracker</url>
     <metadata_license>CC0-1.0</metadata_license>
   </component>
 </components>

@@ -9,7 +9,7 @@ Work in progress.
 
 ## Download
 
-Get the latest version from the [Releases](https://github.com/TB516/mm3d-randomizer-tracker/releases) page:
+Get the latest version from the [Releases](https://github.com/TB516/mm-randomizer-tracker/releases) page:
 
 - **Linux:** the `.flatpak` file. Install it with `flatpak install --user <file>`.
 - **Windows:** the `-portable.exe` file. It runs without installing. Windows may warn that it's from an unknown publisher; choose "More info", then "Run anyway".
