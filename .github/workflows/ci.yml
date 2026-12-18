@@ -1,12 +1,13 @@
 # Checks and builds the Flatpak and the portable Windows app for every pull request, so packaging
-# breaks before merging. Each push to main also puts the builds on a draft release for
-# package.json's version, for publishing by hand.
+# breaks before merging. Pushes to main are only checked. Pushing a version tag like `v2.1.0` builds
+# both and puts them on a draft release, for publishing by hand.
 name: CI
 
 on:
   pull_request:
   push:
     branches: [main]
+    tags: ['v*']
 
 permissions:
   contents: read
@@ -25,10 +26,20 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - run: pnpm test
+      - name: Check the tag matches package.json's version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version="v$(jq -r .version package.json)"
+          if [ "$GITHUB_REF_NAME" != "$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match package.json's version, $version."
+            exit 1
+          fi
 
   flatpak:
     name: Build Flatpak
     needs: check
+    # Only pull requests and version tags build, not every push to main.
+    if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -52,6 +63,8 @@ jobs:
   windows:
     name: Build Windows
     needs: check
+    # Only pull requests and version tags build, not every push to main.
+    if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/')
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v7
@@ -68,7 +81,7 @@ jobs:
   release:
     name: Draft release
     needs: [flatpak, windows]
-    if: github.event_name == 'push'
+    if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -78,19 +91,7 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      # A new version gets a draft release. A draft not yet published gets the newer builds. A
-      # published version is left alone until package.json's version goes up.
-      - name: Create or update the draft
+      - name: Create the draft
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          tag="v$(jq -r .version package.json)"
-          draft=$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || echo none)
-          case "$draft" in
-            none) gh release create "$tag" dist/* --draft --target "$GITHUB_SHA" --title "$tag" --generate-notes ;;
-            true)
-              gh release upload "$tag" dist/* --clobber
-              gh release edit "$tag" --target "$GITHUB_SHA"
-              ;;
-            *) echo "$tag is already published, so nothing is released. Raise the version to release." ;;
-          esac
+        run: gh release create "$GITHUB_REF_NAME" dist/* --draft --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
