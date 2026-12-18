@@ -10,8 +10,9 @@ export class SpoilerDataNotFound extends Schema.TaggedError<SpoilerDataNotFound>
 ) {}
 
 /**
- * `SpoilerData` layout from mm3dr's `rnd/spoiler_data.h`, which the generator writes at a fixed
- * address (`GSPOILERDATA_ADDR` in `patch.cpp`), like the settings and item overrides.
+ * `SpoilerData` layout from mm3dr's `rnd/spoiler_data.h`. The generator writes it at a fixed place
+ * in the patched image, `GSPOILERDATA_ADDR - 0x100000` (the address comes from mm3dr's build, in
+ * the generator's `patch_symbols.hpp`), like the settings and item overrides.
  *
  * The struct is: a header with the location count, a table of 512 location entries, a 512-entry
  * u16 array this doesn't use, the string table that holds every name, then the randomizer version.
