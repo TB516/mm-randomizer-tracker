@@ -67,7 +67,7 @@ The recomp rules come from the MMRecompRando apworld. When it updates, run `node
 
 The logic test replays each seed's playthrough from `fixtures/seeds/`. A seed's folder holds its `code.ips` and the spoiler log the generator wrote with it, renamed to `spoilerlog.xml`; the log also lists the seed's settings. Both hold the whole spoiler, so only add seeds from runs that are finished. The recomp test does the same from each `AP_<seed>_solo.zip` in `fixtures/recomp/<name>/`, using the `spheres` in its multidata, and fails if there are none. Those seeds are generated rather than played, with Minipelago's `MMGenerate.py` (from `minipelago.zip` in the game's `saves/mm_recomp_rando` folder, run with Python 3.11 to match the standard library it bundles), so new ones can be added for settings the others don't cover. To replay a seed that can't be checked in yet, point `RECOMP_SEED` at its zip: `RECOMP_SEED=<path> pnpm test`.
 
-`plan.md` is the build order. `research.md` holds the findings behind the design: the Azahar RPC protocol, memory addresses, and the seed's data layout. `recomp-plan.md` and `recomp-research.md` do the same for Majora's Mask: Recompiled's randomizer, which is being added.
+`plan.md` is the build order. `research.md` holds the findings behind the design: the Azahar RPC protocol, memory addresses, and the seed's data layout. `recomp-plan.md` and `recomp-research.md` do the same for Majora's Mask: Recompiled's randomizer.
 
 The [Effect language service](https://github.com/Effect-TS/language-service) is a TypeScript plugin set in `tsconfig.node.json`, so editors using the workspace TypeScript show its diagnostics. `pnpm typecheck` also runs them.
 

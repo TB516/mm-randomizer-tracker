@@ -1,6 +1,6 @@
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem';
 import * as NodePath from '@effect/platform-node/NodePath';
-import { Context, Effect, FileSystem, Layer, Path, Schema } from 'effect';
+import { Context, Effect, FileSystem, Layer, Path, Schema, Semaphore } from 'effect';
 import { app, safeStorage } from 'electron';
 
 const passwordsFileName = 'multiworld-passwords.json';
@@ -107,6 +107,8 @@ export class MultiworldPasswords extends Context.Service<
           }
         }
 
+        // Writes one at a time, so an older write can't finish last and overwrite a newer one.
+        const writing = yield* Semaphore.make(1);
         const persist = Effect.fn('MultiworldPasswords.persist')(
           function* () {
             const contents = yield* Schema.encodeEffect(PasswordsFile)(
@@ -115,6 +117,7 @@ export class MultiworldPasswords extends Context.Service<
             yield* fs.makeDirectory(directory, { recursive: true });
             yield* fs.writeFileString(file, contents, { mode: 0o600 });
           },
+          (effect) => writing.withPermit(effect),
           Effect.catch((error) => Effect.logError('Could not save multiworld passwords', error))
         );
 
