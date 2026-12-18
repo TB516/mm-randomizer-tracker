@@ -39,8 +39,8 @@
   $effect(() => {
     if (selected !== tracker?.checks[lit ?? -1]?.zone) lit = null;
   });
-  const seedPath = $derived(tracker?.seed.status === 'loaded' ? tracker.seed.path : null);
-  $effect(() => route.open(seedPath));
+  const seedId = $derived(tracker?.seed.status === 'loaded' ? tracker.seed.id : null);
+  $effect(() => route.open(seedId));
 
   const groups = $derived(groupByZone(tracker?.checks ?? []));
   const selectedGroup = $derived(groups.find((group) => group.zone.id === selected));
