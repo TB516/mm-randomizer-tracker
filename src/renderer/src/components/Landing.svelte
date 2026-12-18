@@ -26,7 +26,8 @@
     onopened: () => void;
   } = $props();
 
-  let recent = $state<RecentSessions>({
+  // Raw, since its sessions go back over IPC, which can't clone a state proxy.
+  let recent = $state.raw<RecentSessions>({
     mm3d: [],
     'recomp-solo': [],
     'recomp-multiworld': []
