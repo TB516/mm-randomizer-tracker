@@ -204,7 +204,7 @@
   };
 
   const onkeydown = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape') return;
+    if (event.key !== 'Escape' || submitting) return;
     if (connecting) {
       closeConnectForm();
       return;
