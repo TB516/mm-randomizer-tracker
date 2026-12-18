@@ -8,8 +8,9 @@ import { loadSoloSeed, readMultidataText } from '../solo/solo-seed';
 import { findLocationsInLogic, victoryLocation } from './engine';
 
 /**
- * Test seeds, one folder each under `fixtures/recomp/`: the seed's `AP_<seed>_solo.zip`, from runs
- * that are finished so spoilers don't matter. `RECOMP_SEED` adds the path to one more, to replay a
+ * Test seeds, one folder each under `fixtures/recomp/`: the seed's `AP_<seed>_solo.zip`, generated
+ * with Minipelago's `MMGenerate.py` (`default` from the in-game solo settings, `max-sanity` with every
+ * shuffle on, swordless, shieldless and 7 starting hearts as pieces). `RECOMP_SEED` adds the path to one more, to replay a
  * seed that can't be checked in.
  */
 const fixturesFolder = new URL('../../../../fixtures/recomp/', import.meta.url);
@@ -28,7 +29,12 @@ const Spheres = Schema.fromJsonString(
   Schema.Struct({ spheres: Schema.Array(Schema.Struct({ '1': Schema.Array(Schema.Number) })) })
 );
 
-describe.skipIf(seedPaths.length === 0)('recomp logic', () => {
+describe('recomp logic', () => {
+  // A missing fixture folder would otherwise skip the replay without anyone noticing.
+  it('has seeds to replay', () => {
+    expect(seedPaths.length).toBeGreaterThan(0);
+  });
+
   it.each(seedPaths)(
     "reaches each of the playthrough's spheres in %s with only the items from earlier ones",
     async (path) => {
