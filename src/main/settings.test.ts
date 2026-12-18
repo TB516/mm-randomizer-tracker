@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -79,6 +79,20 @@ describe('settings', () => {
     });
     // Forgetting the last session keeps it from opening on the next launch.
     expect(last).toBeUndefined();
+  });
+
+  it("carries over v1.0.0's last seed", async () => {
+    folder = mkdtempSync(join(tmpdir(), 'settings-'));
+    writeFileSync(join(folder, 'settings.json'), JSON.stringify({ seedPath: mm3d.path }));
+
+    const [recent, last] = await withSettings(folder, (settings) =>
+      Effect.all([
+        Stream.runHead(settings.recent).pipe(Effect.map(Option.getOrNull)),
+        settings.session
+      ])
+    );
+    expect(recent?.mm3d).toEqual([mm3d]);
+    expect(last).toEqual(mm3d);
   });
 
   it('remembers the folder each kind of picker chose from', async () => {
