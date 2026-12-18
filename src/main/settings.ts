@@ -1,6 +1,16 @@
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem';
 import * as NodePath from '@effect/platform-node/NodePath';
-import { Context, Effect, FileSystem, Layer, Path, Schema, Stream, SubscriptionRef } from 'effect';
+import {
+  Context,
+  Effect,
+  FileSystem,
+  Layer,
+  Path,
+  Schema,
+  Semaphore,
+  Stream,
+  SubscriptionRef
+} from 'effect';
 import { app } from 'electron';
 
 import {
@@ -154,6 +164,8 @@ export class Settings extends Context.Service<
           Effect.orElseSucceed((): SettingsData => ({}))
         );
         const settings = yield* SubscriptionRef.make(initial);
+        // Saves one at a time, so an older save can't finish last and overwrite a newer one.
+        const saving = yield* Semaphore.make(1);
 
         /**
          * Changes the settings and saves them.
@@ -168,6 +180,7 @@ export class Settings extends Context.Service<
             yield* fs.makeDirectory(directory, { recursive: true });
             yield* fs.writeFileString(file, contents);
           },
+          (effect) => saving.withPermit(effect),
           // Not being able to save only costs choosing the session or folder again next launch.
           Effect.catch((error) => Effect.logError('Could not save settings', error))
         );
