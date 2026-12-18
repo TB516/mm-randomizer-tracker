@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { Effect, FileSystem, Schema } from 'effect';
 
 import { createLogicSeed } from '../logic/engine';
@@ -17,8 +19,8 @@ export class SeedFileUnreadable extends Schema.TaggedError<SeedFileUnreadable>()
  * Loads a seed's checks and what logic needs from its `code.ips` patch.
  *
  * @param path - Path to the seed's `code.ips`.
- * @returns The seed's checks in location-table order, each sorted into its zone, and what logic
- * needs. Every logic mode uses the same rules: v1.5.1 has no glitched rules, and the no-logic and
+ * @returns A hash of the patch that tells seeds apart, the seed's checks in location-table order,
+ * each sorted into its zone, and what logic needs. Every logic mode uses the same rules: v1.5.1 has no glitched rules, and the no-logic and
  * vanilla modes only skip the rules when placing items, so the rules still say what's reachable.
  */
 export const loadSeed = Effect.fn('loadSeed')(function* (path: string) {
@@ -38,5 +40,6 @@ export const loadSeed = Effect.fn('loadSeed')(function* (path: string) {
     settings.startingItems
   );
 
-  return { checks: placeChecks(locations), logic };
+  const id = createHash('sha256').update(patch).digest('hex');
+  return { id, checks: placeChecks(locations), logic };
 });

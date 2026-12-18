@@ -83,7 +83,7 @@ const toTrackerState = (seed: SeedStatus, game: GameStatus): TrackerState => {
 
   return {
     // The page gets the statuses without the data attached to them.
-    seed: seed.status === 'loaded' ? { status: 'loaded', path: seed.path } : seed,
+    seed: seed.status === 'loaded' ? { status: 'loaded', path: seed.path, id: seed.id } : seed,
     game: game.status === 'tracking' ? { status: 'tracking' } : game,
     checks: checks.map((check, at) => ({
       id: at,

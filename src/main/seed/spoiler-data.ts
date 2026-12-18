@@ -1,5 +1,6 @@
 import { Effect, Schema } from 'effect';
 
+import { locations as logicLocations } from '../logic/generated/items';
 import { matchesAt } from './bytes';
 
 /** The patch has no `SpoilerData`, so it's not a seed from a randomizer version we support. */
@@ -9,13 +10,17 @@ export class SpoilerDataNotFound extends Schema.TaggedError<SpoilerDataNotFound>
 ) {}
 
 /**
- * `SpoilerData` layout from mm3dr's `rnd/spoiler_data.h`. The struct has no fixed address in the
- * patch, so it's found from its string table, which always starts with these two item names.
+ * `SpoilerData` layout from mm3dr's `rnd/spoiler_data.h`. The generator writes it at a fixed place
+ * in the patched image, `GSPOILERDATA_ADDR - 0x100000` (the address comes from mm3dr's build, in
+ * the generator's `patch_symbols.hpp`), like the settings and item overrides.
  *
  * The struct is: a header with the location count, a table of 512 location entries, a 512-entry
- * u16 array this doesn't use, then the string table that holds every name.
+ * u16 array this doesn't use, the string table that holds every name, then the randomizer version.
  */
-const stringTableStart = new TextEncoder().encode('Song of Time\0Deku Mask\0');
+const spoilerDataAddress = 0x7bd904;
+/** Where the struct ends with the version that made it, which confirms the seed is one we read. */
+const versionOffset = 23900;
+const version = new TextEncoder().encode('v1.5.1\0');
 const locationCountOffset = 2;
 const maxLocations = 512;
 const locationsOffset = 204;
@@ -79,6 +84,20 @@ export type SeedLocation = {
 /** Names are single-byte text. */
 const latin1 = new TextDecoder('latin1');
 
+/** The generator cuts location names to this many characters (`%.51s` in `spoiler_log.cpp`). */
+const nameLimit = 51;
+
+/**
+ * Gives a location's full name back, for the few the generator cut short.
+ *
+ * @param name - The name as stored.
+ * @returns The full name from the logic, or the name as stored if it wasn't cut.
+ */
+const fullName = (name: string) =>
+  name.length < nameLimit
+    ? name
+    : (Object.keys(logicLocations).find((full) => full.startsWith(name)) ?? name);
+
 /**
  * Reads a zero-terminated name from the string table.
  *
@@ -92,30 +111,15 @@ const readName = (image: Uint8Array, start: number) => {
 };
 
 /**
- * Finds where the string table starts.
- *
- * @param image - The output of `applyIpsPatch` for the seed's `code.ips`.
- * @returns The string table's position, or -1 if it isn't there.
- */
-const findStringTable = (image: Uint8Array) => {
-  for (let position = 0; position < image.length; position++) {
-    if (matchesAt(image, stringTableStart, position)) return position;
-  }
-
-  return -1;
-};
-
-/**
  * Reads the seed's checks from a patched image.
  *
  * @param image - The output of `applyIpsPatch` for the seed's `code.ips`.
  * @returns The checks in location-table order, each with its table index.
  */
 export const readLocations = Effect.fn('readLocations')(function* (image: Uint8Array) {
-  // Find the string table, then step back by its known offset to reach the struct's start.
-  const strings = findStringTable(image);
-  const base = strings - stringTableOffset;
-  if (strings === -1 || base < 0) return yield* new SpoilerDataNotFound();
+  const base = spoilerDataAddress;
+  const strings = base + stringTableOffset;
+  if (!matchesAt(image, version, base + versionOffset)) return yield* new SpoilerDataNotFound();
 
   const view = new DataView(image.buffer, image.byteOffset, image.byteLength);
   const count = view.getUint16(base + locationCountOffset, true);
@@ -139,7 +143,12 @@ export const readLocations = Effect.fn('readLocations')(function* (image: Uint8A
     const item = readName(image, strings + view.getUint16(entry + locationFields.itemOffset, true));
     if (name === null || item === null) return yield* new SpoilerDataNotFound();
 
-    locations.push({ index, name, item, sharedItem: sharedItem === -1 ? null : sharedItem });
+    locations.push({
+      index,
+      name: fullName(name),
+      item,
+      sharedItem: sharedItem === -1 ? null : sharedItem
+    });
   }
 
   return locations;

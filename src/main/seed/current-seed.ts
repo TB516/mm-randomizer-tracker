@@ -16,6 +16,7 @@ export type SeedStatus =
   | {
       readonly status: 'loaded';
       readonly path: string;
+      readonly id: string;
       readonly checks: ReadonlyArray<SeedCheck>;
       readonly logic: LogicSeed;
     };

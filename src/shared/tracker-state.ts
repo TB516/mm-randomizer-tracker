@@ -75,7 +75,8 @@ export type SeedState =
   | { readonly status: 'none' }
   | { readonly status: 'loading'; readonly path: string }
   | { readonly status: 'error'; readonly path: string; readonly message: string }
-  | { readonly status: 'loaded'; readonly path: string };
+  /** `id` tells seeds apart even when a new one replaces the old at the same path. */
+  | { readonly status: 'loaded'; readonly path: string; readonly id: string };
 
 /** How far the tracker got in reaching the game. */
 export type GameState =
