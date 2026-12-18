@@ -122,14 +122,8 @@ export class Session extends Context.Service<
         connect: MultiworldConnectOptions
       ) =>
         tracker.changes.pipe(
-          Stream.filter(
-            ({ status }) =>
-              status.status !== 'loading' &&
-              status.status !== 'connecting' &&
-              status.status !== 'error' &&
-              // A crash before loading is no more worth coming back to than an error.
-              status.status !== 'failed'
-          ),
+          // Once the seed has loaded, even if tracking then failed.
+          Stream.filter(({ seedId }) => seedId !== null),
           Stream.take(1),
           Stream.runForEach(() =>
             Effect.gen(function* () {
