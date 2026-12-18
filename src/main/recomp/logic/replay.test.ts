@@ -36,7 +36,7 @@ describe('recomp logic', () => {
   });
 
   it.each(seedPaths)(
-    "reaches each of the playthrough's spheres in %s with only the items from earlier ones",
+    "reaches each of the playthrough's spheres in %s with only the items from earlier ones, and no more",
     async (path) => {
       const seed = await loadSoloSeed(path).pipe(
         Effect.provide(NodeFileSystem.layer),
@@ -55,6 +55,8 @@ describe('recomp logic', () => {
       };
 
       const found = [...seed.startingItems];
+      // The spheres hold every location, so logic should reach exactly the ones up to this sphere.
+      const reached = new Set<string>();
       for (const [sphere, ids] of spheres.entries()) {
         const locations = ids['1'].flatMap((id) => locationsById.get(id) ?? []);
         expect(locations.length, `sphere ${sphere + 1}`).toBe(ids['1'].length);
@@ -63,6 +65,12 @@ describe('recomp logic', () => {
         expect(
           locations.filter(({ name }) => !inLogic.has(name)).map(({ name }) => name),
           `sphere ${sphere + 1}`
+        ).toEqual([]);
+
+        for (const { name } of locations) reached.add(name);
+        expect(
+          seed.locations.filter(({ name }) => inLogic.has(name) && !reached.has(name)),
+          `too early at sphere ${sphere + 1}`
         ).toEqual([]);
 
         found.push(...locations.map((location) => location.item));
