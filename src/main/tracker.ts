@@ -157,8 +157,10 @@ export const makeTracker = <Seed extends { readonly id: string }>(
       }
 
       const unknown = ids.filter((id) => !cache.needs.has(id));
-      for (const [id, needs] of game.findNeeds(seed, progress, unknown)) {
-        cache.needs.set(id, needs);
+      if (unknown.length > 0) {
+        for (const [id, needs] of game.findNeeds(seed, progress, unknown)) {
+          cache.needs.set(id, needs);
+        }
       }
 
       return Object.fromEntries(

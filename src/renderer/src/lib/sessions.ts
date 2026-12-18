@@ -33,8 +33,8 @@ export const sessionTitle = (session: SessionChoice) =>
   session.kind === 'recomp-multiworld' ? `${session.slot} @ ${session.address}` : session.path;
 
 /**
- * Stable storage and list key for any session kind. Keeps file paths as-is for existing saved
- * routes and namespaces multiworld rooms by address and slot.
+ * Stable list key for any session kind: the path for seed files, and the address and slot for
+ * multiworld rooms.
  *
  * @param session - The session.
  * @returns A unique string key for the session.

@@ -2,7 +2,7 @@
 
 A live tracker for the Majora's Mask 3D Randomizer. It reads your game straight from the Azahar emulator while you play, so checks are marked the moment you get them, with no manual clicking and no need to save first.
 
-It also tracks solo seeds of MMRecompRando, the randomizer for Majora's Mask: Recompiled on PC, from the seed and save files the game writes.
+It also tracks MMRecompRando, the randomizer for Majora's Mask: Recompiled on PC: solo seeds from the seed and save files the game writes, and Archipelago multiworld games by joining the room as a tracker.
 
 Work in progress.
 
@@ -20,7 +20,10 @@ For Majora's Mask 3D:
 - Azahar with the RPC server turned on in its settings. While it's on, other devices on your network can reach the emulator, so turn it off when you're done playing.
 - A seed from MM3D Randomizer v1.5.1.
 
-For Majora's Mask: Recompiled, a solo seed from MMRecompRando v0.9.5a. Pick its `AP_<seed>_solo.zip` from the game's `saves/mm_recomp_rando` folder. The tracker follows the save file next to it, which the game updates on every check.
+For Majora's Mask: Recompiled, MMRecompRando v0.9.5a:
+
+- Solo: pick the seed's `AP_<seed>_solo.zip` from the game's `saves/mm_recomp_rando` folder. The tracker follows the save file next to it, which the game updates on every check.
+- Multiworld: enter the room's server address and your slot name, plus its password if it has one. The tracker joins as a tracker, so it doesn't take your slot from the game.
 
 ## Good to know
 
