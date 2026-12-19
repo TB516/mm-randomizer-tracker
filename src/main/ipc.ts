@@ -1,15 +1,18 @@
+import * as NodeChildProcessSpawner from '@effect/platform-node/NodeChildProcessSpawner';
 import * as NodeFileSystem from '@effect/platform-node/NodeFileSystem';
 import * as NodePath from '@effect/platform-node/NodePath';
 import {
   Effect,
   Fiber,
   FileSystem,
+  Layer,
   type ManagedRuntime,
   Option,
   Path,
   Schema,
   Stream
 } from 'effect';
+import { ChildProcess, ChildProcessSpawner } from 'effect/process';
 import { app, BrowserWindow, dialog, ipcMain, type OpenDialogOptions } from 'electron';
 
 import { channels } from '../shared/ipc';
@@ -81,6 +84,34 @@ const startFolder = Effect.fn('startFolder')(function* (kind: SeedSessionKind) {
 });
 
 /**
+ * Finds where a picked file really is. In the Flatpak the file picker can go through the document
+ * portal, which hands over a path to a folder holding only that file. The recomp solo save sits
+ * next to its seed, so the tracker needs the real folder. The portal records the real path in an
+ * extended attribute, and the sandbox can already read it there.
+ *
+ * @param picked - The path the file picker returned.
+ * @returns The file's real path, or the picked path outside the Flatpak, when the portal handed
+ * over the real path, or when the lookup fails.
+ */
+const hostPath = Effect.fn('hostPath')(function* (picked: string) {
+  // Flatpak sets this in every sandboxed app.
+  if (!process.env['FLATPAK_ID']) return picked;
+
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const real = yield* spawner
+    .string(
+      ChildProcess.make('getfattr', [
+        '--only-values',
+        '--name=user.document-portal.host-path',
+        picked
+      ])
+    )
+    .pipe(Effect.orElseSucceed(() => ''));
+
+  return real || picked;
+});
+
+/**
  * Asks the player for a seed file of one kind and opens a session for it. Does nothing if they
  * cancel.
  *
@@ -102,8 +133,10 @@ const chooseSeed = Effect.fn('chooseSeed')(
     });
 
     // A cancelled picker returns no paths.
-    const [path] = result.filePaths;
-    if (!path) return false;
+    const [picked] = result.filePaths;
+    if (!picked) return false;
+
+    const path = yield* hostPath(picked);
 
     const settings = yield* Settings;
     yield* settings.rememberFolder(kind, (yield* Path.Path).dirname(path));
@@ -112,7 +145,9 @@ const chooseSeed = Effect.fn('chooseSeed')(
     yield* session.open({ kind, path });
     return true;
   },
-  Effect.provide([NodeFileSystem.layer, NodePath.layer])
+  Effect.provide(
+    NodeChildProcessSpawner.layer.pipe(Layer.provideMerge([NodeFileSystem.layer, NodePath.layer]))
+  )
 );
 
 /**

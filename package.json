@@ -1,6 +1,6 @@
 {
   "name": "mm-randomizer-tracker",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "description": "Live item tracker for the Majora's Mask 3D Randomizer, read from Azahar.",
   "author": "TB516",
